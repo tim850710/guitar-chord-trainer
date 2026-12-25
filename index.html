@@ -19,13 +19,17 @@
       --radius: 18px;
     }
     * { box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
     body {
       margin: 0;
       background: radial-gradient(circle at top right, #162447 0%, var(--bg) 58%);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif;
       min-height: 100vh;
-      padding: 20px 16px 40px;
+      padding: 20px 16px calc(96px + env(safe-area-inset-bottom));
     }
     .container { max-width: 920px; margin: 0 auto; }
     header {
@@ -277,97 +281,223 @@
       flex: 1;
       min-width: 82px;
     }
-    @media (max-width: 640px) {
-      #arFloatWindow {
-        right: 12px;
-        bottom: 12px;
-        width: 210px;
-        padding: 10px;
-      }
-      #arFloatWindow.clean-mode {
-        width: auto;
-        padding: 7px 9px;
-      }
+    .ar-float-mobile-mini {
+      display: none;
+    }
+    .coach-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
     }
     .coach-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
       margin-top: 14px;
     }
     @media (max-width: 640px) {
+      body {
+        padding: calc(10px + env(safe-area-inset-top)) 10px calc(100px + env(safe-area-inset-bottom));
+      }
+      header {
+        padding: 12px 14px;
+        margin-bottom: 12px;
+        gap: 8px;
+      }
+      h1 { font-size: 18px; }
+      .sub { font-size: 12px; line-height: 1.4; }
+      .card {
+        padding: 14px 12px;
+        border-radius: 14px;
+        margin-bottom: 12px;
+      }
+      .mode-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .mode-tabs button {
+        flex: unset;
+        width: 100%;
+        padding: 10px 6px;
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .controls-bar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .controls-bar select,
+      .controls-bar button {
+        min-width: 0 !important;
+        width: 100%;
+        padding: 9px 10px;
+        font-size: 13px;
+      }
+      #micSelect { grid-column: 1 / -1; }
+      #startBtn { grid-column: 1 / -1; }
+      .chord-hero { padding: 18px 10px; }
+      .chord-main { font-size: 56px; min-height: 66px; }
+      .chord-shape { font-size: 13px; }
+      .chord-meta { gap: 6px; font-size: 12px; }
+      .pill { padding: 5px 9px; }
+      .tuner-strings {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .chroma-grid { gap: 3px; height: 92px; }
+      .chroma-label { font-size: 10px; }
+
+      /* Coach mode mobile RWD (iPhone 14 Pro 393px) */
+      .coach-toolbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+        width: 100%;
+      }
+      .coach-toolbar select,
+      .coach-toolbar button {
+        min-width: 0 !important;
+        width: 100%;
+        padding: 9px 8px;
+        font-size: 12.5px;
+      }
+      #coachPlayBtn {
+        grid-column: 1 / -1;
+        padding: 11px 12px;
+        font-size: 14px;
+      }
+      .coach-hero-wrap {
+        padding: 10px 8px;
+        gap: 10px;
+      }
       .sliding-window {
-      display: grid;
-      grid-template-columns: 0.85fr 1.35fr 0.95fr 0.85fr;
-      gap: 10px;
-      width: 100%;
-      margin-bottom: 14px;
-      align-items: stretch;
-    }
-    @media (max-width: 680px) {
-      .sliding-window { grid-template-columns: 1fr 1.3fr 1fr; }
-      .sw-slot.sw-next2 { display: none; }
-    }
-    .sw-slot {
-      background: #111827;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 12px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      opacity: 0.55;
-      transition: all 0.14s ease;
-    }
-    .sw-slot.sw-now {
-      opacity: 1;
-      border: 2px solid var(--accent);
-      background: rgba(56, 189, 248, 0.14);
-      box-shadow: 0 0 22px rgba(56, 189, 248, 0.28);
-      transform: scale(1.03);
-    }
-    .sw-slot.sw-next1 { opacity: 0.85; border-color: #3b5387; }
-    .sw-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-    .sw-chord { font-size: 24px; font-weight: 800; color: var(--text); margin: 3px 0; }
-    .sw-slot.sw-now .sw-chord { font-size: 34px; color: var(--accent); }
-    .sw-sub { font-size: 11px; color: var(--amber); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .coach-hero-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-      padding: 16px 14px;
-      background: #0b1222;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-    }
-    .coach-info {
-      width: 100%;
-      text-align: center;
-    }
-    .fretboard-box {
-      width: 100%;
-      background: #111827;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 10px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      overflow-x: auto;
-    }
-    .coach-tip {
-      margin-top: 10px;
-      padding: 10px 14px;
-      background: rgba(52, 211, 153, 0.08);
-      border: 1px solid rgba(52, 211, 153, 0.3);
-      border-radius: 12px;
-      font-size: 13px;
-      color: #a7f3d0;
-      line-height: 1.5;
-    }
-    .coach-grid { grid-template-columns: repeat(2, 1fr); }
+        grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.35fr) minmax(0, 0.92fr);
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .sw-slot {
+        padding: 8px 4px;
+        border-radius: 10px;
+        min-width: 0;
+        overflow: hidden;
+      }
+      .sw-slot.sw-now { transform: none; }
+      .sw-label { font-size: 9px; }
+      .sw-chord { font-size: 15px; line-height: 1.15; word-break: break-word; }
+      .sw-slot.sw-now .sw-chord { font-size: 21px; }
+      .sw-sub { font-size: 9.5px; line-height: 1.25; word-break: break-word; }
+      .fretboard-box {
+        padding: 8px 6px;
+      }
+      .fretboard-box svg {
+        width: 100% !important;
+        height: auto !important;
+      }
+      .coach-tip {
+        font-size: 12px;
+        padding: 9px 10px;
+      }
+      .ar-mode-toggle {
+        width: 100%;
+      }
+      .ar-mode-toggle button {
+        flex: 1;
+        padding: 8px 6px;
+        font-size: 12px;
+      }
+      #arFloatingBadge {
+        font-size: 10px !important;
+        padding: 2px 7px !important;
+        max-width: 68%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .coach-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .bar-card {
+        padding: 8px;
+        min-width: 0;
+      }
+      .bar-chords { font-size: 14px; }
+      .bar-tab { font-size: 10px; word-break: break-word; }
+      .ear-box { padding: 12px 10px; }
+      .ear-box select,
+      .ear-box button {
+        min-width: 0 !important;
+        font-size: 12.5px;
+        padding: 8px 10px;
+      }
+
+      /* Floating dock on mobile: compact bottom bar so it never blocks the sheet */
+      #arFloatWindow {
+        left: 10px;
+        right: 10px;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        width: auto;
+        padding: 8px 10px;
+        border-radius: 16px;
+      }
+      #arFloatWindow #arFloatDiagramWrap {
+        display: none;
+        margin-bottom: 8px;
+      }
+      #arFloatWindow.mobile-expanded #arFloatDiagramWrap {
+        display: block;
+      }
+      #arFloatWindow.clean-mode #arFloatDiagramWrap {
+        display: none !important;
+      }
+      #arFloatWindow .ar-float-controls {
+        margin-top: 0;
+        padding-top: 0;
+        border-top: none;
+        gap: 6px;
+      }
+      #arFloatWindow.mobile-expanded .ar-float-controls {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(51, 65, 85, 0.8);
+      }
+      #arFloatWindow .ar-float-mobile-mini {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+        flex: 1.1;
+        padding: 2px 6px;
+        border-radius: 10px;
+        background: rgba(30, 41, 59, 0.75);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        cursor: pointer;
+        text-align: left;
+      }
+      #arFloatWindow.clean-mode {
+        left: auto;
+        right: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        width: auto;
+        padding: 7px 10px;
+        border-radius: 999px;
+      }
+      #arFloatWindow.clean-mode .ar-float-mobile-mini {
+        display: none !important;
+      }
+      .ar-float-controls button {
+        padding: 9px 10px;
+        font-size: 12.5px;
+      }
+      #arFloatPlayBtn {
+        min-width: 76px;
+        flex: 0.95;
+      }
     }
     .bar-card {
       background: var(--surface-2);
@@ -630,7 +760,7 @@
           <div style="font-size:18px;font-weight:800;color:var(--accent);">張震嶽《浪人的...》Part 1: Intro &amp; Verse</div>
           <div style="font-size:12px;color:var(--muted);">Shell Voicings · Standard Tuning · 4/4 拍（原曲 BPM 98）</div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <div class="coach-toolbar">
           <select id="coachSectionSel" style="min-width:140px;flex:0;">
             <option value="all">全曲 (m1–m24)</option>
             <option value="intro">只練 A Intro (m1–m8)</option>
@@ -762,6 +892,10 @@
           <div id="arWinTabText" style="margin-top:6px;font-size:11px;color:#cbd5e1;text-align:center;font-weight:700;">6弦6 · 4弦7 · 3弦7</div>
         </div>
         <div class="ar-float-controls">
+          <button id="arFloatMobileMini" class="ar-float-mobile-mini" type="button" title="點擊展開／收合指板圖">
+            <span id="arMobileChordName" style="font-size:14px;font-weight:900;color:#38bdf8;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Bbmaj7</span>
+            <span id="arMobileBarInfo" style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">m1 · 點我看圖 ▲</span>
+          </button>
           <button id="arFloatPlayBtn" class="primary" type="button">▶ 播放</button>
           <button id="arFloatResetBtn" type="button" title="從頭開始">⏮</button>
           <button id="arFloatCleanBtn" type="button" title="切換純淨原譜／AR 追蹤">🎼</button>
@@ -1396,6 +1530,15 @@
         ? `預備拍 ${countInNum} · 準備第 ${bar.m} 小節`
         : `第 ${bar.m} 小節 · 第 ${bLabel} 拍${subIdx % 2 === 1 ? "（反拍）" : ""}`;
       document.getElementById("arWinChordName").textContent = cName;
+      const mobChord = document.getElementById("arMobileChordName");
+      const mobInfo = document.getElementById("arMobileBarInfo");
+      const isExpanded = document.getElementById("arFloatWindow")?.classList.contains("mobile-expanded");
+      if (mobChord) mobChord.textContent = cName;
+      if (mobInfo) {
+        mobInfo.textContent = countInNum
+          ? `預備 ${countInNum} → m${bar.m}`
+          : `m${bar.m} 第${bLabel}拍 · ${isExpanded ? "收合 ▼" : "看圖 ▲"}`;
+      }
       if (activeVoicing) {
         renderMiniChordBox("arMiniDiagramSvg", activeVoicing);
         document.getElementById("arWinTabText").textContent = activeVoicing.tab;
@@ -1813,6 +1956,16 @@
     document.getElementById("arModeArBtn").onclick = () => setArCleanMode(false);
     document.getElementById("arModeCleanBtn").onclick = () => setArCleanMode(true);
     document.getElementById("arFloatCleanBtn").onclick = () => setArCleanMode(!arCleanMode);
+    document.getElementById("arFloatMobileMini").onclick = () => {
+      const win = document.getElementById("arFloatWindow");
+      if (!win) return;
+      win.classList.toggle("mobile-expanded");
+      const mobInfo = document.getElementById("arMobileBarInfo");
+      if (mobInfo) {
+        const expanded = win.classList.contains("mobile-expanded");
+        mobInfo.textContent = mobInfo.textContent.replace(/(看圖 ▲|收合 ▼)/, expanded ? "收合 ▼" : "看圖 ▲");
+      }
+    };
     document.getElementById("coachClickBtn").onclick = () => {
       coachClickOn = !coachClickOn;
       const b = document.getElementById("coachClickBtn");
