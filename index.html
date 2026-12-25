@@ -425,9 +425,19 @@
       .bar-card {
         padding: 8px;
         min-width: 0;
+        overflow: hidden;
       }
-      .bar-chords { font-size: 14px; }
-      .bar-tab { font-size: 10px; word-break: break-word; }
+      .bar-chords {
+        font-size: 13.5px;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+      .bar-tab {
+        font-size: 10px;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
       .ear-box { padding: 12px 10px; }
       .ear-box select,
       .ear-box button {
@@ -527,7 +537,7 @@
       border: 1px solid var(--border);
       border-radius: 14px;
     }
-    .bar-chords { font-size: 16px; font-weight: 800; color: var(--text); margin: 2px 0; }
+    .bar-chords { font-size: 16px; font-weight: 800; color: var(--text); margin: 2px 0; line-height: 1.25; overflow-wrap: anywhere; word-break: break-word; }
     .bar-tab { font-size: 11px; color: var(--amber); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .beat-dots {
       display: flex;
@@ -898,7 +908,7 @@
           </button>
           <button id="arFloatPlayBtn" class="primary" type="button">▶ 播放</button>
           <button id="arFloatResetBtn" type="button" title="從頭開始">⏮</button>
-          <button id="arFloatCleanBtn" type="button" title="切換純淨原譜／AR 追蹤">🎼</button>
+          <button id="arFloatCleanBtn" type="button" title="切換純淨原譜／AR 追蹤">📄 純譜</button>
         </div>
       </div>
 
@@ -1367,7 +1377,7 @@
       { m: 5,  sec: "intro", label: "Gm7",          tag: "ii 小",  tcls: "tag-min", sub: "1拍 + 4&反拍",   beats: ["Gm7_3", null, null, null, null, null, null, "Gm7_3"] },
       { m: 6,  sec: "intro", label: "(Gm7)",        tag: "延音",   tcls: "tag-min", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
       { m: 7,  sec: "intro", label: "Em7",          tag: "ii/vi 小", tcls: "tag-min", sub: "5弦7·4弦5·3弦7", beats: ["Em7_5", null, null, null, null, null, null, null] },
-      { m: 8,  sec: "intro", label: "A7·Bbmaj7·C7·Dbdim7", tag: "屬/過門", tcls: "tag-dom", sub: "1·2·3·4每拍一和弦", beats: ["A7_6", null, "Bbmaj7_6", null, "C7_8", null, "Dbdim7_9", null] },
+      { m: 8,  sec: "intro", label: "A7 · Bbmaj7 · C7 · Dbdim7", tag: "屬/過門", tcls: "tag-dom", sub: "1·2·3·4每拍一和弦", beats: ["A7_6", null, "Bbmaj7_6", null, "C7_8", null, "Dbdim7_9", null] },
       // [B] Verse (9..24)
       { m: 9,  sec: "verse", label: "Dm7",          tag: "vi 小",  tcls: "tag-min", sub: "6弦10·4弦10·3弦10", beats: ["Dm7_10", null, null, null, null, null, null, null] },
       { m: 10, sec: "verse", label: "(Dm7)",        tag: "延音",   tcls: "tag-min", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
@@ -1806,7 +1816,7 @@
       if (arBtn) arBtn.classList.toggle("active", !arCleanMode);
       if (cleanBtn) cleanBtn.classList.toggle("active", arCleanMode);
       if (floatCleanBtn) {
-        floatCleanBtn.textContent = arCleanMode ? "✨ AR" : "🎼";
+        floatCleanBtn.textContent = arCleanMode ? "✨ AR" : "📄 純譜";
         floatCleanBtn.title = arCleanMode ? "切回 AR 追蹤模式" : "切換為純淨原譜（無標註）";
       }
       if (titleEl) {
