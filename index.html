@@ -1,0 +1,3075 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>🎸 即時吉他和弦辨識器</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #1b2640;
+      --border: #253456;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #0284c7;
+      --ok: #34d399;
+      --amber: #fbbf24;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #162447 0%, var(--bg) 58%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif;
+      min-height: 100vh;
+      padding: 20px 16px 40px;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 16px 20px;
+      background: rgba(19, 28, 49, 0.88);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    select, button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    select { flex: 1; min-width: 210px; }
+    button.primary { background: var(--accent-2); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: #0369a1; }
+    button.danger { background: #7f1d1d; border-color: #ef4444; color: #fff; }
+    a.back-link {
+      text-decoration: none;
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(56,189,248,.35);
+      background: rgba(56,189,248,.08);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .chord-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 26px 16px;
+      text-align: center;
+    }
+    .chord-main {
+      font-size: 84px;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -1px;
+      color: var(--accent);
+      min-height: 92px;
+      text-shadow: 0 0 28px rgba(56, 189, 248, 0.28);
+    }
+    .chord-shape {
+      font-size: 15px;
+      color: var(--amber);
+      margin-top: 6px;
+      min-height: 22px;
+    }
+    .chord-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+    }
+    .mode-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .sliding-window {
+      display: grid;
+      grid-template-columns: 0.85fr 1.35fr 0.95fr 0.85fr;
+      gap: 10px;
+      width: 100%;
+      margin-bottom: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 680px) {
+      .sliding-window { grid-template-columns: 1fr 1.3fr 1fr; }
+      .sw-slot.sw-next2 { display: none; }
+    }
+    .sw-slot {
+      background: #111827;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0.55;
+      transition: all 0.14s ease;
+    }
+    .sw-slot.sw-now {
+      opacity: 1;
+      border: 2px solid var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.28);
+      transform: scale(1.03);
+    }
+    .sw-slot.sw-next1 { opacity: 0.85; border-color: #3b5387; }
+    .sw-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .sw-chord { font-size: 24px; font-weight: 800; color: var(--text); margin: 3px 0; }
+    .sw-slot.sw-now .sw-chord { font-size: 34px; color: var(--accent); }
+    .sw-sub { font-size: 11px; color: var(--amber); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .coach-hero-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 14px;
+      background: #0b1222;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .coach-info {
+      width: 100%;
+      text-align: center;
+    }
+    .fretboard-box {
+      width: 100%;
+      background: #111827;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: auto;
+    }
+    .coach-tip {
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: rgba(52, 211, 153, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-radius: 12px;
+      font-size: 13px;
+      color: #a7f3d0;
+      line-height: 1.5;
+    }
+    .ar-mode-toggle {
+      display: inline-flex;
+      background: #0b1222;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .ar-mode-toggle button {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      transition: all 0.14s ease;
+    }
+    .ar-mode-toggle button.active {
+      background: var(--accent-2);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    #arSheetWrap.clean-mode #arActiveBox,
+    #arSheetWrap.clean-mode #arBeatCursor,
+    #arSheetWrap.clean-mode #arFloatingBadge {
+      display: none !important;
+    }
+    #arFloatWindow {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      width: 236px;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid #38bdf8;
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      z-index: 60;
+      display: none;
+      transition: width 0.16s ease, padding 0.16s ease, border-radius 0.16s ease;
+    }
+    #arFloatWindow.clean-mode {
+      width: auto;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(15, 23, 42, 0.86);
+    }
+    #arFloatWindow.clean-mode #arFloatDiagramWrap {
+      display: none;
+    }
+    .ar-float-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(51, 65, 85, 0.8);
+    }
+    #arFloatWindow.clean-mode .ar-float-controls {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+    .ar-float-controls button {
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+    #arFloatWindow.clean-mode .ar-float-controls button {
+      border-radius: 999px;
+      padding: 7px 12px;
+    }
+    #arFloatPlayBtn {
+      flex: 1;
+      min-width: 82px;
+    }
+    @media (max-width: 640px) {
+      #arFloatWindow {
+        right: 12px;
+        bottom: 12px;
+        width: 210px;
+        padding: 10px;
+      }
+      #arFloatWindow.clean-mode {
+        width: auto;
+        padding: 7px 9px;
+      }
+    }
+    .coach-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+    @media (max-width: 640px) {
+      .sliding-window {
+      display: grid;
+      grid-template-columns: 0.85fr 1.35fr 0.95fr 0.85fr;
+      gap: 10px;
+      width: 100%;
+      margin-bottom: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 680px) {
+      .sliding-window { grid-template-columns: 1fr 1.3fr 1fr; }
+      .sw-slot.sw-next2 { display: none; }
+    }
+    .sw-slot {
+      background: #111827;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0.55;
+      transition: all 0.14s ease;
+    }
+    .sw-slot.sw-now {
+      opacity: 1;
+      border: 2px solid var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.28);
+      transform: scale(1.03);
+    }
+    .sw-slot.sw-next1 { opacity: 0.85; border-color: #3b5387; }
+    .sw-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .sw-chord { font-size: 24px; font-weight: 800; color: var(--text); margin: 3px 0; }
+    .sw-slot.sw-now .sw-chord { font-size: 34px; color: var(--accent); }
+    .sw-sub { font-size: 11px; color: var(--amber); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .coach-hero-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 14px;
+      background: #0b1222;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .coach-info {
+      width: 100%;
+      text-align: center;
+    }
+    .fretboard-box {
+      width: 100%;
+      background: #111827;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: auto;
+    }
+    .coach-tip {
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: rgba(52, 211, 153, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-radius: 12px;
+      font-size: 13px;
+      color: #a7f3d0;
+      line-height: 1.5;
+    }
+    .coach-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .bar-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      cursor: pointer;
+      transition: border-color 0.1s, background 0.1s, transform 0.08s;
+    }
+    .bar-card:hover { border-color: #3b5387; }
+    .bar-card.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+      transform: scale(1.02);
+    }
+    .bar-num { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+    .bar-tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
+    .tag-maj { background: rgba(56,189,248,0.18); color: #38bdf8; }
+    .tag-min { background: rgba(192,132,252,0.18); color: #c084fc; }
+    .tag-dom { background: rgba(251,191,36,0.18); color: #fbbf24; }
+    .tag-dim { background: rgba(248,113,113,0.18); color: #f87171; }
+    .ear-box {
+      margin-top: 18px;
+      padding: 16px;
+      background: #0b1222;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    .bar-chords { font-size: 16px; font-weight: 800; color: var(--text); margin: 2px 0; }
+    .bar-tab { font-size: 11px; color: var(--amber); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .beat-dots {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin: 10px 0;
+    }
+    .beat-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #1e293b; border: 1px solid var(--border);
+    }
+    .beat-dot.on { background: var(--accent); box-shadow: 0 0 10px rgba(56,189,248,.8); }
+    .beat-dot.accent.on { background: var(--ok); box-shadow: 0 0 10px rgba(52,211,153,.8); }
+    .mode-tabs button {
+      flex: 1;
+      padding: 12px;
+      font-size: 15px;
+    }
+    .mode-tabs button.active {
+      background: var(--accent-2);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .tuner-strings {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      width: 100%;
+      max-width: 560px;
+      margin: 14px 0;
+    }
+    .str-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .str-pill.active {
+      border-color: var(--accent);
+      color: #fff;
+      background: rgba(56,189,248,0.18);
+    }
+    .str-pill.tuned {
+      border-color: var(--ok);
+      color: var(--ok);
+      background: rgba(52,211,153,0.15);
+    }
+    .meter-track {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      height: 18px;
+      background: #0b1222;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      margin: 14px 0 8px;
+      overflow: hidden;
+    }
+    .meter-center {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      transform: translateX(-50%);
+      background: var(--ok);
+      opacity: 0.7;
+    }
+    .meter-needle {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      width: 14px;
+      border-radius: 999px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--amber);
+      transition: left 0.08s linear, background 0.1s;
+    }
+    canvas {
+      width: 100%;
+      height: 110px;
+      background: #0b1222;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .chroma-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 6px;
+      margin-top: 14px;
+      align-items: end;
+      height: 110px;
+    }
+    .chroma-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 5px;
+    }
+    .chroma-bar-wrap {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      background: #0b1222;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #1f2b47;
+    }
+    .chroma-bar {
+      width: 100%;
+      height: 2%;
+      background: var(--accent);
+      transition: height 0.06s linear;
+    }
+    .chroma-bar.hot { background: var(--ok); }
+    .chroma-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .history-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 36px;
+      align-items: center;
+    }
+    .hist-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .hist-chip:last-child {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🎸 即時吉他和弦辨識器</h1>
+        <div class="sub">使用 Web Audio 高解析 FFT（關閉通話降噪，保留吉他泛音）</div>
+      </div>
+      
+    </header>
+
+    <div class="mode-tabs">
+      <button id="tabChord" class="active">🎸 即時和弦模式</button>
+      <button id="tabTuner">🎯 吉他調音器模式</button>
+      <button id="tabCoach">👨‍🏫 陪練老師（浪人的...）</button>
+      <button id="tabLookup">🔍 和弦查詢與試聽</button>
+      <button id="tabSpeech">🗣️ 口語發音練習</button>
+      <button id="tabGame">🎮 節奏闖關</button>
+    </div>
+
+    <div class="controls-bar">
+      <select id="micSelect">
+        <option value="">系統預設麥克風</option>
+      </select>
+      <select id="capoSelect" style="flex:0;min-width:130px;">
+        <option value="0">Capo：無 (0格)</option>
+        <option value="1">Capo：第 1 格</option>
+        <option value="2">Capo：第 2 格</option>
+        <option value="3">Capo：第 3 格</option>
+        <option value="4">Capo：第 4 格</option>
+        <option value="5">Capo：第 5 格</option>
+        <option value="6">Capo：第 6 格</option>
+        <option value="7">Capo：第 7 格</option>
+      </select>
+      <button class="primary" id="startBtn">▶ 開始即時監聽</button>
+      <button id="clearHistBtn">清除紀錄</button>
+    </div>
+
+    <section class="card chord-hero" id="chordHero">
+      <div class="chord-main" id="chordName">—</div>
+      <div class="chord-shape" id="chordCapoNote">點擊「開始即時監聽」並彈奏吉他</div>
+      <div class="chord-meta">
+        <span class="pill" id="confPill">信心度：--%</span>
+        <span class="pill" id="levelPill">音量：-- dBFS</span>
+        <span class="pill" id="tunePill">調音偏移：-- cents</span>
+        <span class="pill" id="bassPill">低音根音：--</span>
+        <span class="pill" id="notesPill">構成音：--</span>
+      </div>
+    </section>
+
+    <section class="card chord-hero" id="tunerHero" style="display:none;">
+      <div class="chord-main" id="tunerNote">—</div>
+      <div class="chord-shape" id="tunerGuide">請單獨撥響要調的吉他空弦</div>
+      <div class="meter-track">
+        <div class="meter-center"></div>
+        <div class="meter-needle" id="tunerNeedle"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;width:100%;max-width:480px;font-size:12px;color:var(--muted);">
+        <span>← 偏低（轉緊）</span>
+        <span id="tunerCentsText" style="font-weight:700;color:var(--text);">0 cents</span>
+        <span>偏高（轉鬆） →</span>
+      </div>
+      <div class="tuner-strings" id="tunerStrings">
+        <div class="str-pill" data-midi="40">6 · E2<br><small>82.4 Hz</small></div>
+        <div class="str-pill" data-midi="45">5 · A2<br><small>110.0 Hz</small></div>
+        <div class="str-pill" data-midi="50">4 · D3<br><small>146.8 Hz</small></div>
+        <div class="str-pill" data-midi="55">3 · G3<br><small>196.0 Hz</small></div>
+        <div class="str-pill" data-midi="59">2 · B3<br><small>246.9 Hz</small></div>
+        <div class="str-pill" data-midi="64">1 · E4<br><small>329.6 Hz</small></div>
+      </div>
+      <div class="chord-meta">
+        <span class="pill" id="tunerFreqPill">頻率：-- Hz</span>
+        <span class="pill" id="tunerLevelPill">音量：-- dBFS</span>
+      </div>
+    </section>
+
+    <section class="card" id="coachSection" style="display:none;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+        <div>
+          <div style="font-size:18px;font-weight:800;color:var(--accent);">張震嶽《浪人的...》Part 1: Intro &amp; Verse</div>
+          <div style="font-size:12px;color:var(--muted);">Shell Voicings · Standard Tuning · 4/4 拍（原曲 BPM 98）</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <select id="coachSectionSel" style="min-width:140px;flex:0;">
+            <option value="all">全曲 (m1–m24)</option>
+            <option value="intro">只練 A Intro (m1–m8)</option>
+            <option value="verse">只練 B Verse (m9–m24)</option>
+          </select>
+          <select id="coachBpmSel" style="min-width:120px;flex:0;">
+            <option value="65">65 BPM (慢速)</option>
+            <option value="80">80 BPM (中慢)</option>
+            <option value="98" selected>98 BPM (原速)</option>
+            <option value="110">110 BPM (加快)</option>
+          </select>
+          <button id="coachClickBtn" class="active">🔔 節拍器：開</button>
+          <button id="coachSubBtn" class="active">🎵 8分細拍(&)：開</button>
+          <button id="coachVisualOnlyBtn">🔇 純畫面靜音：關</button>
+          <select id="coachAvDelaySel" style="min-width:130px;flex:0;" title="若音響有延遲，可把畫面往後微調對齊聲音">
+            <option value="0" selected>畫面同步：0 ms</option>
+            <option value="250">音響延遲：+250 ms</option>
+            <option value="500">音響延遲：+500 ms</option>
+            <option value="800">音響延遲：+800 ms</option>
+          </select>
+          <button id="coachResetBtn">⏮ 從頭</button>
+          <button id="coachPlayBtn" class="primary">▶ 開始陪練播放</button>
+        </div>
+      </div>
+
+      <div class="coach-hero-wrap">
+        <div class="sliding-window" id="slidingWindow">
+          <div class="sw-slot sw-prev">
+            <div class="sw-label">上一個</div>
+            <div class="sw-chord" id="swPrevChord">—</div>
+            <div class="sw-sub" id="swPrevSub"></div>
+          </div>
+          <div class="sw-slot sw-now">
+            <div class="sw-label">▶ 現在彈奏</div>
+            <div class="sw-chord" id="swNowChord">Bbmaj7</div>
+            <div class="sw-sub" id="swNowSub">第 1 小節 · 6弦6·4弦7·3弦7</div>
+          </div>
+          <div class="sw-slot sw-next1">
+            <div class="sw-label">下一個</div>
+            <div class="sw-chord" id="swNext1Chord">(Bbmaj7)</div>
+            <div class="sw-sub" id="swNext1Sub">第 2 小節 · 延音</div>
+          </div>
+          <div class="sw-slot sw-next2">
+            <div class="sw-label">再下一個</div>
+            <div class="sw-chord" id="swNext2Chord">Am7 → Dm7</div>
+            <div class="sw-sub" id="swNext2Sub">第 3 小節</div>
+          </div>
+        </div>
+
+        <div class="coach-info">
+          <div class="beat-dots" id="coachBeats" style="margin:4px 0 8px;">
+            <div class="beat-dot accent"></div>
+            <div class="beat-dot"></div>
+            <div class="beat-dot"></div>
+            <div class="beat-dot"></div>
+          </div>
+          <div style="font-size:13px;color:var(--muted);" id="coachNextHint">按「▶ 開始」預備 4 拍後開始｜鍵盤 ← / → 逐格切換和弦、空白鍵暫停/繼續</div>
+        </div>
+
+        <div class="fretboard-box">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">整把吉他指板相對位置（0–12 格 · 含第 3·5·7·9·12 格琴點記號 · 數字＝手指）</div>
+          <svg id="fretboardSvg" width="600" height="170" viewBox="0 0 600 170" style="max-width:100%;height:auto;"></svg>
+        </div>
+      </div>
+      <div class="coach-tip" id="coachFingerTip">
+        💡 <strong>運指建議：</strong>食指(1)按 6弦6格（指腹輕靠 5弦悶音），無名指(3)按 4弦7格、小指(4)按 3弦7格。換下一個 Am7 時整個手型往左平移 1 格即可！
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;">
+        <div>
+          <div id="arSheetTitle" style="font-size:14px;font-weight:800;color:var(--accent);">📄 原譜 AR 實時疊加追蹤（直接點擊樂譜任一小節即可從該處開始）</div>
+          <div id="arSheetSubtitle" style="font-size:12px;color:var(--muted);margin-top:2px;">藍框＝當前小節 ｜ 橘線＝目前拍子位置 ｜ 懸浮標籤＝即時和弦與指法</div>
+        </div>
+        <div class="ar-mode-toggle" role="group" aria-label="譜面顯示模式">
+          <button id="arModeArBtn" class="active" type="button">✨ AR 即時追蹤</button>
+          <button id="arModeCleanBtn" type="button">🎼 純淨原譜（無標註）</button>
+        </div>
+      </div>
+      <div id="arSheetWrap" style="position:relative;margin-top:8px;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:#ffffff;">
+        <img id="arSheetImg" src="sheets/langren_p1.png" alt="浪人的... 原譜" style="width:100%;height:auto;display:block;user-select:none;" />
+        <div id="arOverlayLayer" style="position:absolute;inset:0;pointer-events:auto;">
+          <div id="arActiveBox" style="position:absolute;border:2.5px solid #0284c7;background:rgba(14,165,233,0.14);box-shadow:0 0 18px rgba(14,165,233,0.38);border-radius:6px;pointer-events:none;transition:all 0.12s ease;"></div>
+          <div id="arBeatCursor" style="position:absolute;width:3px;background:#f59e0b;box-shadow:0 0 10px #f59e0b;border-radius:2px;pointer-events:none;transition:left 0.08s linear, top 0.12s ease;"></div>
+          <div id="arFloatingBadge" style="position:absolute;background:rgba(15,23,42,0.92);color:#f8fafc;border:1.5px solid #38bdf8;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.35);pointer-events:none;transition:all 0.12s ease;z-index:5;">▶ m1 · Bbmaj7</div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;background:#0b1120;border:1px solid var(--border);border-radius:14px;padding:12px 14px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;">
+          <div style="font-size:13px;font-weight:800;color:var(--text);">📈 完美樂手 vs 斷音波形對比（第 8 小節 4 拍能量包絡線）</div>
+          <div style="font-size:11px;color:var(--muted);">重點不是沒縫隙，而是「撐到最後 10% 才換指」</div>
+        </div>
+        <svg viewBox="0 0 720 155" style="width:100%;height:auto;display:block;background:#0f172a;border-radius:10px;border:1px solid #1e293b;">
+          <!-- Beat grid lines -->
+          <line x1="60"  y1="14" x2="60"  y2="136" stroke="#334155" stroke-dasharray="4 3"/>
+          <line x1="210" y1="14" x2="210" y2="136" stroke="#334155" stroke-dasharray="4 3"/>
+          <line x1="360" y1="14" x2="360" y2="136" stroke="#334155" stroke-dasharray="4 3"/>
+          <line x1="510" y1="14" x2="510" y2="136" stroke="#334155" stroke-dasharray="4 3"/>
+          <line x1="660" y1="14" x2="660" y2="136" stroke="#334155" stroke-dasharray="4 3"/>
+          <text x="60"  y="149" fill="#94a3b8" font-size="11" font-weight="700" text-anchor="middle">1 (A7)</text>
+          <text x="210" y="149" fill="#94a3b8" font-size="11" font-weight="700" text-anchor="middle">2 (Bbmaj7)</text>
+          <text x="360" y="149" fill="#94a3b8" font-size="11" font-weight="700" text-anchor="middle">3 (C7)</text>
+          <text x="510" y="149" fill="#94a3b8" font-size="11" font-weight="700" text-anchor="middle">4 (Dbdim7)</text>
+          <text x="660" y="149" fill="#38bdf8" font-size="11" font-weight="800" text-anchor="middle">m9.1 (Dm7)</text>
+
+          <!-- Perfect Legato Envelope (top row y=68 baseline) -->
+          <text x="14" y="34" fill="#34d399" font-size="11" font-weight="800">✅ 完美</text>
+          <line x1="55" y1="68" x2="695" y2="68" stroke="#1e293b"/>
+          <path d="M55,68 L60,22 Q125,28 192,36 L205,64 L210,22 Q275,28 342,36 L355,64 L360,22 Q425,28 492,36 L505,64 L510,22 Q575,28 642,36 L655,64 L660,22 Q685,25 705,28 L705,68 Z"
+                fill="rgba(52,211,153,0.22)" stroke="#34d399" stroke-width="2.2"/>
+
+          <!-- Broken / Early-release Envelope (bottom row y=126 baseline) -->
+          <text x="14" y="96" fill="#f87171" font-size="11" font-weight="800">❌ 斷音</text>
+          <line x1="55" y1="126" x2="695" y2="126" stroke="#1e293b"/>
+          <path d="M55,126 L60,82 L118,104 L126,126 L204,126 L210,82 L268,104 L276,126 L354,126 L360,82 L418,104 L426,126 L504,126 L510,82 L568,104 L576,126 L654,126 L660,82 L705,94 L705,126 Z"
+                fill="rgba(248,113,113,0.18)" stroke="#f87171" stroke-width="2"/>
+          <rect x="130" y="114" width="70" height="10" rx="3" fill="rgba(248,113,113,0.28)"/>
+          <text x="165" y="110" fill="#fca5a5" font-size="9" text-anchor="middle">提早放開變靜音</text>
+        </svg>
+      </div>
+
+      <div id="arFloatWindow">
+        <div id="arFloatDiagramWrap">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+            <span id="arWinBarInfo" style="font-size:11px;color:var(--muted);font-weight:700;">第 1 小節 · 第 1 拍</span>
+            <span id="arWinChordName" style="font-size:20px;font-weight:900;color:#38bdf8;">Bbmaj7</span>
+          </div>
+          <svg id="arMiniDiagramSvg" viewBox="0 0 180 155" style="width:100%;height:auto;display:block;background:#0b1120;border-radius:10px;border:1px solid #1e293b;"></svg>
+          <div id="arWinTabText" style="margin-top:6px;font-size:11px;color:#cbd5e1;text-align:center;font-weight:700;">6弦6 · 4弦7 · 3弦7</div>
+        </div>
+        <div class="ar-float-controls">
+          <button id="arFloatPlayBtn" class="primary" type="button">▶ 播放</button>
+          <button id="arFloatResetBtn" type="button" title="從頭開始">⏮</button>
+          <button id="arFloatCleanBtn" type="button" title="切換純淨原譜／AR 追蹤">🎼</button>
+        </div>
+      </div>
+
+      <div style="font-size:13px;font-weight:700;margin-top:16px;color:var(--accent);">[A] Intro（第 1–8 小節）｜整體調性：F 大調（關係小調 D 小調）</div>
+      <div class="coach-grid" id="coachIntroGrid"></div>
+      <div style="font-size:13px;font-weight:700;margin-top:16px;color:var(--accent);">[B] Verse（第 9–24 小節）｜F 大調級數標記（藍＝大調 · 紫＝小調 · 黃＝屬七）</div>
+      <div class="coach-grid" id="coachVerseGrid"></div>
+
+      <div class="ear-box">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+          <div>
+            <div style="font-size:15px;font-weight:800;color:var(--text);">👂 Major（大） vs Minor（小）聽力特訓</div>
+            <div style="font-size:12px;color:var(--muted);">先聽 AB 對比感受「明亮 vs 憂鬱」，再按「隨機出題」盲測！</div>
+          </div>
+          <div class="pill" id="earScorePill" style="font-size:12px;">戰績：0 / 0（0%）</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;">
+          <button id="earAbBtn">🔁 聽對比（C 大 vs Cm 小）</button>
+          <select id="earModeSel" style="min-width:170px;flex:0;">
+            <option value="fixed_arp" selected>Lv.1 固定根音 + 慢速爬音（最易分辨）</option>
+            <option value="fixed_strum">Lv.2 固定根音 + 同時刷弦</option>
+            <option value="rand_strum">Lv.3 隨機根音 + 同時刷弦</option>
+          </select>
+          <button id="earQuizBtn" class="primary">🎲 隨機出題考我</button>
+          <button id="earReplayBtn" disabled>🔊 再聽一次</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <button id="earAnsMaj" disabled style="flex:1;">☀️ 我猜 Major（大調／明亮）</button>
+          <button id="earAnsMin" disabled style="flex:1;">🌙 我猜 Minor（小調／憂鬱）</button>
+        </div>
+        <div id="earFeedback" style="margin-top:10px;font-size:13px;color:var(--muted);min-height:20px;"></div>
+      </div>
+    </section>
+
+    <section class="card" id="lookupSection" style="display:none;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+        <div>
+          <div style="font-size:18px;font-weight:800;color:var(--accent);">🔍 吉他和弦指法查詢與試聽</div>
+          <div style="font-size:12px;color:var(--muted);">輸入任何和弦（例如 Cm、Fmaj7、Bbmaj7、G7、Dm7、F#m），立即查看指板按法並試聽</div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+        <input id="chordLookupInput" type="text" placeholder="輸入和弦名稱，如 Cm、C、G7、Fmaj7、Bbmaj7、F#m"
+          value="Cm"
+          style="flex:1;min-width:210px;background:#0f172a;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:15px;font-weight:700;" />
+        <button id="chordLookupBtn" class="primary">🔍 查詢指法</button>
+        <button id="chordStrumBtn">🔊 試聽刷弦</button>
+        <button id="chordArpBtn">🎵 拆解單音</button>
+      </div>
+
+      <div id="lookupQuickChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;"></div>
+
+      <div id="lookupVariantTabs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"></div>
+
+      <div style="background:#0b1120;border:1px solid var(--border);border-radius:14px;padding:14px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;">
+          <div>
+            <span id="lookupChordTitle" style="font-size:26px;font-weight:900;color:var(--text);">Cm</span>
+            <span id="lookupChordSubtitle" style="font-size:13px;color:var(--accent);margin-left:8px;font-weight:700;"></span>
+          </div>
+          <div id="lookupChordNotes" style="font-size:13px;color:var(--ok);font-weight:700;"></div>
+        </div>
+        <div class="fretboard-wrap" style="border:none;padding:4px 0;">
+          <svg id="lookupFretboardSvg" viewBox="0 0 600 185" style="width:100%;max-width:640px;height:auto;display:block;"></svg>
+          <div class="fretboard-legend">
+            <span><i style="background:#38bdf8;"></i>藍點數字 = 左手手指（1食指 · 2中指 · 3無名指 · 4小指）</span>
+            <span><strong style="color:#34d399;">○</strong> 空弦音</span>
+            <span><strong style="color:#f87171;">×</strong> 不彈／悶音</span>
+          </div>
+        </div>
+        <div id="lookupChordTip" style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.22);font-size:13px;line-height:1.6;"></div>
+      </div>
+    </section>
+
+    <section class="card" id="speechSection" style="display:none;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+        <div>
+          <div style="font-size:18px;font-weight:800;color:var(--accent);">🗣️ 口語表達與發音即時評分教練</div>
+          <div style="font-size:12px;color:var(--muted);">按下「開始唸」跟著文稿唸，唸完後自動評分：子音清晰度、句尾氣息、停頓節奏與逐字辨識過關率</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <select id="speechPresetSel" style="min-width:170px;flex:0;">
+            <option value="diag">綜合診斷短文（180字）</option>
+            <option value="ending">短句節奏與句尾站穩</option>
+            <option value="consonant">子音清晰與平翹舌訓練</option>
+            <option value="english">英文口說清晰度練習</option>
+          </select>
+          <select id="speechLangSel" style="min-width:120px;flex:0;">
+            <option value="zh-TW" selected>中文 (台灣)</option>
+            <option value="en-US">English (US)</option>
+          </select>
+        </div>
+      </div>
+
+      <textarea id="speechPromptText" rows="4"
+        style="width:100%;background:#0f172a;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:15px;line-height:1.7;resize:vertical;margin-bottom:10px;"></textarea>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+        <button id="speechRecBtn" class="primary">🎙️ 開始唸（錄音評分）</button>
+        <button id="speechPlayBtn" disabled>🔊 重聽我的錄音</button>
+        <div style="flex:1;min-width:160px;height:10px;background:#0f172a;border:1px solid var(--border);border-radius:999px;overflow:hidden;">
+          <div id="speechMeterFill" style="height:100%;width:0%;background:linear-gradient(90deg,#34d399,#38bdf8);transition:width .06s linear;"></div>
+        </div>
+        <span id="speechTimerText" style="font-size:13px;color:var(--muted);min-width:48px;text-align:right;">00:00</span>
+      </div>
+
+      <audio id="speechAudioEl" controls style="width:100%;display:none;margin-bottom:12px;"></audio>
+
+      <div id="speechLiveBox" style="background:#0f172a;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);margin-bottom:14px;min-height:42px;">
+        即時聽寫預覽：<span id="speechLiveText" style="color:var(--text);">按下「開始唸」後直接用平常語氣唸出上方文字…</span>
+      </div>
+
+      <div id="speechResultCard" style="display:none;background:#0b1120;border:1px solid var(--border);border-radius:14px;padding:14px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
+          <div>
+            <div style="font-size:12px;color:var(--muted);font-weight:700;">綜合口語評分</div>
+            <div id="speechTotalScore" style="font-size:36px;font-weight:900;color:var(--ok);">--</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(100px,1fr));gap:8px;flex:1;min-width:260px;">
+            <div style="background:#111c32;border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
+              <div style="font-size:11px;color:var(--muted);">子音往前/清晰</div>
+              <div id="speechClarityScore" style="font-size:20px;font-weight:800;color:var(--accent);">--</div>
+            </div>
+            <div style="background:#111c32;border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
+              <div style="font-size:11px;color:var(--muted);">句尾氣息穩度</div>
+              <div id="speechEndingScore" style="font-size:20px;font-weight:800;color:var(--accent);">--</div>
+            </div>
+            <div style="background:#111c32;border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
+              <div style="font-size:11px;color:var(--muted);">節奏與停頓</div>
+              <div id="speechPaceScore" style="font-size:20px;font-weight:800;color:var(--accent);">--</div>
+            </div>
+            <div style="background:#111c32;border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
+              <div style="font-size:11px;color:var(--muted);">系統辨識過關</div>
+              <div id="speechMatchScore" style="font-size:20px;font-weight:800;color:var(--accent);">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:700;">逐字清晰度檢查（<span style="color:#34d399;">綠字＝OK</span> ｜ <span style="color:#f87171;">紅底＝含糊／未過關</span>）</div>
+        <div id="speechDiffWrap" style="background:#0f172a;border:1px solid var(--border);border-radius:10px;padding:12px;font-size:16px;line-height:1.9;margin-bottom:12px;"></div>
+
+        <div id="speechAdviceWrap" style="padding:10px 12px;border-radius:10px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.22);font-size:13px;line-height:1.7;margin-bottom:12px;"></div>
+
+        <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px;">本次練習紀錄（可反覆重錄對比進步）</div>
+        <div id="speechHistoryWrap" style="display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
+      </div>
+    </section>
+
+    <section class="card" id="gameSection" style="display:none;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+        <div>
+          <div style="font-size:18px;font-weight:800;color:var(--accent);">🎮 浪人指板節奏闖關（ADHD 微關卡模式）</div>
+          <div style="font-size:12px;color:var(--muted);">不用自己數拍子！看著和弦光球撞進左邊判定圈就刷弦（ESP32 麥克風即時收音判定 · 漏拍不懲罰）</div>
+        </div>
+        <div id="gameDailyStarPill" class="pill" style="font-size:12px;background:rgba(251,191,36,.15);border-color:rgba(251,191,36,.4);color:#fde68a;">⭐ 今日星星：0 顆</div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+        <select id="gameStageSel" style="min-width:210px;flex:1;">
+          <option value="stage1">第 1 關｜暖身起手式（m1–m4 · 含4&amp;反拍）</option>
+          <option value="stage2">第 2 關｜左滑右移（m5–m7）</option>
+          <option value="stage3" selected>第 3 關｜BOSS 五連擊！(m8–m9.1)</option>
+          <option value="stage4">第 4 關｜全曲挑戰（m1–m24）</option>
+        </select>
+        <select id="gameSpeedSel" style="min-width:170px;flex:0;">
+          <option value="55">🟢 史萊姆級 (55 BPM)</option>
+          <option value="75" selected>🟡 菁英怪級 (75 BPM)</option>
+          <option value="98">🔴 原速魔王 (98 BPM)</option>
+        </select>
+        <select id="gameAudioSel" style="min-width:165px;flex:0;">
+          <option value="click" selected>🔔 只留節拍器（木吉他推薦）</option>
+          <option value="mute">🔇 純畫面靜音（零串音）</option>
+          <option value="full">🎸 節拍器＋示範音（耳機）</option>
+        </select>
+        <button id="gameStartBtn" class="primary">🎮 開始闖關！</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 195px;gap:12px;align-items:stretch;">
+        <div style="position:relative;background:#0b1120;border:1px solid var(--border);border-radius:14px;padding:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;font-weight:800;">
+            <span>分數：<strong id="gameScoreText" style="color:var(--ok);font-size:18px;">0</strong></span>
+            <span>連擊：<strong id="gameComboText" style="color:#fbbf24;font-size:18px;">0</strong> 🔥</span>
+            <span id="gameJudgeText" style="color:var(--accent);min-width:120px;text-align:right;">準備就緒</span>
+          </div>
+          <canvas id="gameCanvas" width="760" height="175" style="width:100%;height:auto;display:block;border-radius:10px;background:#0f172a;border:1px solid #1e293b;"></canvas>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;color:var(--muted);">
+            <span>💡 麥克風偵測到木吉他刷弦即自動判定（也支援按 <kbd style="background:#1e293b;padding:1px 5px;border-radius:4px;">空白鍵</kbd> 測試打擊）</span>
+            <span id="gameMicStatus">麥克風：未啟動</span>
+          </div>
+        </div>
+
+        <div style="background:#0b1120;border:1px solid var(--border);border-radius:14px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <span style="font-size:11px;color:var(--muted);font-weight:700;">下一個和弦</span>
+            <span id="gameNextChordName" style="font-size:18px;font-weight:900;color:#38bdf8;">A7</span>
+          </div>
+          <svg id="gameNextDiagramSvg" viewBox="0 0 180 155" style="width:100%;height:auto;display:block;background:#0f172a;border-radius:8px;border:1px solid #1e293b;margin:4px 0;"></svg>
+          <div id="gameNextTab" style="font-size:11px;color:#cbd5e1;text-align:center;font-weight:700;">6弦5 · 4弦5 · 3弦6</div>
+        </div>
+      </div>
+
+      <div id="gameResultCard" style="display:none;margin-top:12px;background:rgba(52,211,153,.10);border:1.5px solid rgba(52,211,153,.4);border-radius:14px;padding:14px;text-align:center;">
+        <div id="gameResultTitle" style="font-size:22px;font-weight:900;color:#34d399;">🎉 關卡過關！獲得星星 ⭐</div>
+        <div id="gameResultStats" style="font-size:13px;color:var(--text);margin-top:6px;"></div>
+        <div style="margin-top:10px;display:flex;justify-content:center;gap:8px;">
+          <button id="gameReplayBtn" class="primary">🔁 再玩一次破紀錄</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="font-size:14px;font-weight:700;margin-bottom:10px;">即時波形與 12 音高能量分佈（Chroma）</div>
+      <canvas id="waveCanvas" width="840" height="110"></canvas>
+      <div class="chroma-grid" id="chromaGrid"></div>
+    </section>
+
+    <section class="card">
+      <div style="font-size:14px;font-weight:700;margin-bottom:10px;">最近彈奏和弦進行</div>
+      <div class="history-wrap" id="historyWrap">
+        <span style="color:var(--muted);font-size:13px;">尚未偵測到和弦…</span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const TEMPLATES = [];
+    for (let r = 0; r < 12; r++) {
+      const maj = Array(12).fill(0); maj[r] = 1.0; maj[(r + 4) % 12] = 0.85; maj[(r + 7) % 12] = 0.85;
+      TEMPLATES.push({ name: NOTE_NAMES[r], root: r, w: maj });
+
+      const min = Array(12).fill(0); min[r] = 1.0; min[(r + 3) % 12] = 0.85; min[(r + 7) % 12] = 0.85;
+      TEMPLATES.push({ name: NOTE_NAMES[r] + "m", root: r, w: min });
+
+      const dom7 = Array(12).fill(0); dom7[r] = 1.0; dom7[(r + 4) % 12] = 0.8; dom7[(r + 7) % 12] = 0.8; dom7[(r + 10) % 12] = 0.65;
+      TEMPLATES.push({ name: NOTE_NAMES[r] + "7", root: r, w: dom7 });
+
+      const m7 = Array(12).fill(0); m7[r] = 1.0; m7[(r + 3) % 12] = 0.8; m7[(r + 7) % 12] = 0.8; m7[(r + 10) % 12] = 0.65;
+      TEMPLATES.push({ name: NOTE_NAMES[r] + "m7", root: r, w: m7 });
+
+      const maj7 = Array(12).fill(0); maj7[r] = 1.0; maj7[(r + 4) % 12] = 0.8; maj7[(r + 7) % 12] = 0.8; maj7[(r + 11) % 12] = 0.65;
+      TEMPLATES.push({ name: NOTE_NAMES[r] + "maj7", root: r, w: maj7 });
+    }
+
+    // Build 12 Chroma bars
+    const chromaGrid = document.getElementById("chromaGrid");
+    const chromaBars = [];
+    NOTE_NAMES.forEach(n => {
+      const col = document.createElement("div");
+      col.className = "chroma-col";
+      col.innerHTML = `<div class="chroma-bar-wrap"><div class="chroma-bar"></div></div><div class="chroma-label">${n}</div>`;
+      chromaGrid.appendChild(col);
+      chromaBars.push(col.querySelector(".chroma-bar"));
+    });
+
+    let audioCtx = null;
+    let analyser = null;
+    let mediaStream = null;
+    let rafId = null;
+    let running = false;
+    let currentMode = "chord"; // "chord" | "tuner"
+    let voteBuffer = [];
+    let history = [];
+    let lastAccepted = "";
+
+    const GUITAR_STRINGS = [
+      { midi: 40, label: "第 6 弦 (低音 E)" },
+      { midi: 45, label: "第 5 弦 (A)" },
+      { midi: 50, label: "第 4 弦 (D)" },
+      { midi: 55, label: "第 3 弦 (G)" },
+      { midi: 59, label: "第 2 弦 (B)" },
+      { midi: 64, label: "第 1 弦 (高音 E)" }
+    ];
+
+    function setAppMode(m) {
+      currentMode = m;
+      document.getElementById("tabChord").classList.toggle("active", m === "chord");
+      document.getElementById("tabTuner").classList.toggle("active", m === "tuner");
+      document.getElementById("tabCoach").classList.toggle("active", m === "coach");
+      document.getElementById("tabLookup").classList.toggle("active", m === "lookup");
+      document.getElementById("tabSpeech").classList.toggle("active", m === "speech");
+      document.getElementById("chordHero").style.display = m === "chord" ? "" : "none";
+      document.getElementById("tunerHero").style.display = m === "tuner" ? "" : "none";
+      document.getElementById("coachSection").style.display = m === "coach" ? "" : "none";
+      document.getElementById("lookupSection").style.display = m === "lookup" ? "" : "none";
+      document.getElementById("speechSection").style.display = m === "speech" ? "" : "none";
+      document.getElementById("gameSection").style.display = m === "game" ? "" : "none";
+      document.getElementById("tabGame").classList.toggle("active", m === "game");
+      document.getElementById("arFloatWindow").style.display = m === "coach" ? "block" : "none";
+      document.querySelector(".controls-bar").style.display = (m === "coach" || m === "lookup") ? "none" : "flex";
+      document.getElementById("capoSelect").style.display = m === "chord" ? "" : "none";
+      document.getElementById("startBtn").style.display = (m === "speech" || m === "game") ? "none" : "";
+      if (m !== "coach" && coachPlaying) stopCoach();
+      if (m !== "speech" && speechRunning) stopSpeechPractice();
+      if (m !== "game" && gameRunning) stopGame(false);
+    }
+    document.getElementById("tabChord").onclick = () => setAppMode("chord");
+    document.getElementById("tabTuner").onclick = () => setAppMode("tuner");
+    document.getElementById("tabCoach").onclick = () => setAppMode("coach");
+    document.getElementById("tabLookup").onclick = () => setAppMode("lookup");
+    document.getElementById("tabSpeech").onclick = () => setAppMode("speech");
+    document.getElementById("tabGame").onclick = () => setAppMode("game");
+    document.getElementById("tabSpeech").onclick = () => setAppMode("speech");
+
+    // ===== Coach Mode: "浪人的..." Part 1 (Intro & Verse Shell Voicings) =====
+    // Standard tuning open MIDI: 6:40(E2), 5:45(A2), 4:50(D3), 3:55(G3), 2:59(B3), 1:64(E4)
+    const VOICINGS = {
+      Bbmaj7_6: {
+        name: "Bbmaj7", tab: "6弦6 · 4弦7 · 3弦7", midis: [46, 57, 62],
+        frets: [6, -1, 7, 7, -1, -1], fingers: [1, 0, 3, 4, 0, 0],
+        tip: "食指(1)按 6弦6格（指腹輕靠悶掉 5弦），無名指(3) 4弦7格、小指(4) 3弦7格。換 Am7 時直接整組往左平移 1 格！"
+      },
+      Am7_6: {
+        name: "Am7", tab: "6弦5 · 4弦5 · 3弦5", midis: [45, 55, 60],
+        frets: [5, -1, 5, 5, -1, -1], fingers: [1, 0, 2, 3, 0, 0],
+        tip: "1·2·3 指直排按第 5 格（6·4·3 弦）。換下個 Dm7 時第 5 格位置不變，無名指順勢落到 5弦5格、食指去 4弦3格。"
+      },
+      Dm7_5: {
+        name: "Dm7", tab: "5弦5 · 4弦3 · 3弦5", midis: [50, 53, 60],
+        frets: [-1, 5, 3, 5, -1, -1], fingers: [0, 2, 1, 3, 0, 0],
+        tip: "中指(2) 5弦5格、食指(1) 4弦3格、無名指(3) 3弦5格。換 Gm7 時食指(1)留在第 3 格直接上移到 6弦3格最快！"
+      },
+      Dm7_10: {
+        name: "Dm7", tab: "6弦10 · 4弦10 · 3弦10", midis: [50, 60, 65],
+        frets: [10, -1, 10, 10, -1, -1], fingers: [1, 0, 2, 3, 0, 0],
+        tip: "1·2·3 指直排按第 10 格。m10 換 m11(Gm7) 保持完全同手型往左滑到第 3 格；m18 換 m19(Gm7) 第 10 格不移動，改按 5弦10·4弦8·3弦10。"
+      },
+      Gm7_3: {
+        name: "Gm7", tab: "6弦3 · 4弦3 · 3弦3", midis: [43, 53, 58],
+        frets: [3, -1, 3, 3, -1, -1], fingers: [1, 0, 2, 3, 0, 0],
+        tip: "1·2·3 指直排按第 3 格。若下個是 C7sus4（m13），中指(2)與無名指(3)按住 4·3弦不要動，只需把食指(1)從 6弦降到 5弦3格！"
+      },
+      Gm7_10: {
+        name: "Gm7", tab: "5弦10 · 4弦8 · 3弦10", midis: [55, 58, 65],
+        frets: [-1, 10, 8, 10, -1, -1], fingers: [0, 2, 1, 3, 0, 0],
+        tip: "中指(2) 5弦10、食指(1) 4弦8、無名指(3) 3弦10。換 m21(C7sus4) 時 4弦8 與 3弦10 這兩格位置幾乎不用大動！"
+      },
+      Em7_5: {
+        name: "Em7", tab: "5弦7 · 4弦5 · 3弦7", midis: [52, 55, 62],
+        frets: [-1, 7, 5, 7, -1, -1], fingers: [0, 2, 1, 3, 0, 0],
+        tip: "中指(2) 5弦7、食指(1) 4弦5、無名指(3) 3弦7。換 A7 時食指(1)留守第 5 格直接上移 6弦5格，銜接超順。"
+      },
+      A7_6: {
+        name: "A7", tab: "6弦5 · 4弦5 · 3弦6", midis: [45, 55, 61],
+        frets: [5, -1, 5, 6, -1, -1], fingers: [1, 0, 2, 3, 0, 0],
+        tip: "第 8 小節過門起點：A7(5·5·6) → Bbmaj7(6·7·7) → C7(8·8·9)，其中 A7 與 C7 是完全同手型往右平移 3 格！"
+      },
+      C7_8: {
+        name: "C7", tab: "6弦8 · 4弦8 · 3弦9", midis: [48, 58, 64],
+        frets: [8, -1, 8, 9, -1, -1], fingers: [1, 0, 2, 3, 0, 0],
+        tip: "若從 C7sus4(8·8·10) 接過來，6弦8(食指)與 4弦8(中指)完全不動，只把無名指從 3弦10 退到 9 格；接 Dbdim7 時中指 4弦8 當軸心不動！"
+      },
+      Dbdim7_9: {
+        name: "Dbdim7", tab: "6弦9 · 4弦8 · 3弦9", midis: [49, 58, 64],
+        frets: [9, -1, 8, 9, -1, -1], fingers: [2, 0, 1, 3, 0, 0],
+        tip: "食指(1) 4弦8格不放開，中指(2)按 6弦9格、無名指(3)按 3弦9格，隨即準備滑回第 10 格的 Dm7（只差 1 格！）。"
+      },
+      C7sus4_3: {
+        name: "C7sus4", tab: "5弦3 · 4弦3 · 3弦3", midis: [48, 53, 58],
+        frets: [-1, 3, 3, 3, -1, -1], fingers: [0, 2, 3, 4, 0, 0],
+        tip: "建議用 2·3·4 指排按 5·4·3弦的第 3 格，這樣第 4 拍換 C7 時，只需把無名指(3)放開、讓食指(1)補進 4弦2格就好，超快！"
+      },
+      C7_3: {
+        name: "C7", tab: "5弦3 · 4弦2 · 3弦3", midis: [48, 52, 58],
+        frets: [-1, 3, 2, 3, -1, -1], fingers: [0, 2, 1, 3, 0, 0],
+        tip: "中指(2) 5弦3、食指(1) 4弦2、無名指(3) 3弦3。下一小節 Fmaj7(1·2·2) 食指往左到 6弦1格、中無名指移到 4·3弦2格。"
+      },
+      C7sus4_8: {
+        name: "C7sus4", tab: "6弦8 · 4弦8 · 3弦10", midis: [48, 58, 65],
+        frets: [8, -1, 8, 10, -1, -1], fingers: [1, 0, 2, 4, 0, 0],
+        tip: "食指(1) 6弦8、中指(2) 4弦8、小指(4) 3弦10。第 4 拍換 C7 時，1·2 指完全不動，小指放開、無名指(3)順手按 3弦9格！"
+      },
+      Fmaj7_1: {
+        name: "Fmaj7", tab: "6弦1 · 4弦2 · 3弦2", midis: [41, 52, 57],
+        frets: [1, -1, 2, 2, -1, -1], fingers: [1, 0, 2, 3, 0, 0],
+        tip: "食指(1) 6弦1格（輕靠悶5弦）、中指(2) 4弦2格、無名指(3) 3弦2格。換下個 A7 時整個手型不變往右滑到第 5 格就是了！"
+      },
+      Fmaj7_8: {
+        name: "Fmaj7", tab: "5弦8 · 4弦7 · 3弦9", midis: [53, 57, 64],
+        frets: [-1, 8, 7, 9, -1, -1], fingers: [0, 2, 1, 3, 0, 0],
+        tip: "從前面 C7(8·8·9) 過來時，3弦9格無名指(3)當軸心完全不動，只需把食指按 4弦7、中指移到 5弦8！"
+      }
+    };
+
+    function renderFretboard(v, targetId = "fretboardSvg") {
+      const svg = document.getElementById(targetId);
+      if (!svg || !v) return;
+      const numFrets = 12;
+      const x0 = 42, y0 = 24, strGap = 24, fretW = 540 / numFrets;
+      let out = "";
+
+      // Fretboard wood tint background
+      out += `<rect x="${x0}" y="${y0}" width="${numFrets * fretW}" height="${5 * strGap}" rx="4" fill="#172033" />`;
+
+      // Standard guitar neck inlay dots (3, 5, 7, 9 single; 12 double)
+      const inlayY = y0 + 2.5 * strGap;
+      [3, 5, 7, 9].forEach(f => {
+        const cx = x0 + (f - 0.5) * fretW;
+        out += `<circle cx="${cx}" cy="${inlayY}" r="5" fill="#334155" opacity="0.8"/>`;
+      });
+      const cx12 = x0 + 11.5 * fretW;
+      out += `<circle cx="${cx12}" cy="${y0 + 1.5 * strGap}" r="4.5" fill="#334155" opacity="0.8"/>`;
+      out += `<circle cx="${cx12}" cy="${y0 + 3.5 * strGap}" r="4.5" fill="#334155" opacity="0.8"/>`;
+
+      // Fret lines & fret numbers (1..12)
+      for (let f = 0; f <= numFrets; f++) {
+        const x = x0 + f * fretW;
+        out += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + 5 * strGap}" stroke="${f === 0 ? "#e2e8f0" : "#475569"}" stroke-width="${f === 0 ? 4.5 : 1.3}"/>`;
+        if (f > 0) {
+          const isMarker = [3, 5, 7, 9, 12].includes(f);
+          out += `<text x="${x - fretW / 2}" y="${y0 - 8}" fill="${isMarker ? "#38bdf8" : "#64748b"}" font-size="11" font-weight="${isMarker ? "800" : "600"}" text-anchor="middle">${f}</text>`;
+        }
+      }
+
+      // 6 strings (top = 1E, bottom = 6E)
+      const strNames = ["1E", "2B", "3G", "4D", "5A", "6E"];
+      for (let row = 0; row < 6; row++) {
+        const sIdx = 5 - row;
+        const y = y0 + row * strGap;
+        out += `<line x1="${x0}" y1="${y}" x2="${x0 + numFrets * fretW}" y2="${y}" stroke="#64748b" stroke-width="${1 + (5 - row) * 0.25}"/>`;
+        out += `<text x="14" y="${y + 4}" fill="#94a3b8" font-size="10" font-weight="700">${strNames[row]}</text>`;
+
+        const fVal = v.frets[sIdx];
+        const finger = v.fingers[sIdx];
+        if (fVal < 0) {
+          out += `<text x="${x0 - 11}" y="${y + 4}" fill="#f87171" font-size="12" font-weight="800" text-anchor="middle">×</text>`;
+        } else if (fVal === 0) {
+          out += `<circle cx="${x0 - 11}" cy="${y}" r="4.5" fill="none" stroke="#34d399" stroke-width="1.8"/>`;
+        } else {
+          const cx = x0 + (fVal - 0.5) * fretW;
+          out += `<circle cx="${cx}" cy="${y}" r="9.5" fill="#38bdf8" stroke="#0b1120" stroke-width="1.5"/>`;
+          out += `<text x="${cx}" y="${y + 4}" fill="#0b1120" font-size="11" font-weight="900" text-anchor="middle">${finger}</text>`;
+        }
+      }
+      svg.innerHTML = out;
+    }
+
+    function updateSlidingWindow(curIdx, rangeStart, rangeEnd, activeVoicing) {
+      const wrapIdx = idx => {
+        const len = rangeEnd - rangeStart + 1;
+        return rangeStart + (((idx - rangeStart) % len + len) % len);
+      };
+      const prevBar = SONG_BARS[wrapIdx(curIdx - 1)];
+      const curBar = SONG_BARS[curIdx];
+      const next1 = SONG_BARS[wrapIdx(curIdx + 1)];
+      const next2 = SONG_BARS[wrapIdx(curIdx + 2)];
+
+      document.getElementById("swPrevChord").textContent = prevBar.label;
+      document.getElementById("swPrevSub").textContent = `第 ${prevBar.m} 小節`;
+      document.getElementById("swNowChord").textContent = activeVoicing ? activeVoicing.name : curBar.label;
+      document.getElementById("swNowSub").textContent = `第 ${curBar.m} 小節 · ${activeVoicing ? activeVoicing.tab : curBar.sub}`;
+      document.getElementById("swNext1Chord").textContent = next1.label;
+      document.getElementById("swNext1Sub").textContent = `第 ${next1.m} 小節 · ${next1.sub}`;
+      document.getElementById("swNext2Chord").textContent = next2.label;
+      document.getElementById("swNext2Sub").textContent = `第 ${next2.m} 小節`;
+    }
+
+    // Each measure has 8 eighth-note slots (0..7 -> 1, 1&, 2, 2&, 3, 3&, 4, 4&)
+    const SONG_BARS = [
+      // [A] Intro (1..8) - Key of F Major (relative D minor)
+      { m: 1,  sec: "intro", label: "Bbmaj7",       tag: "IV 大",  tcls: "tag-maj", sub: "1拍 + 4&反拍",   beats: ["Bbmaj7_6", null, null, null, null, null, null, "Bbmaj7_6"] },
+      { m: 2,  sec: "intro", label: "(Bbmaj7)",     tag: "延音",   tcls: "tag-maj", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
+      { m: 3,  sec: "intro", label: "Am7 → Dm7",    tag: "iii→vi 小", tcls: "tag-min", sub: "1拍Am7 · 4&Dm7", beats: ["Am7_6", null, null, null, null, null, null, "Dm7_5"] },
+      { m: 4,  sec: "intro", label: "(Dm7)",        tag: "延音",   tcls: "tag-min", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
+      { m: 5,  sec: "intro", label: "Gm7",          tag: "ii 小",  tcls: "tag-min", sub: "1拍 + 4&反拍",   beats: ["Gm7_3", null, null, null, null, null, null, "Gm7_3"] },
+      { m: 6,  sec: "intro", label: "(Gm7)",        tag: "延音",   tcls: "tag-min", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
+      { m: 7,  sec: "intro", label: "Em7",          tag: "ii/vi 小", tcls: "tag-min", sub: "5弦7·4弦5·3弦7", beats: ["Em7_5", null, null, null, null, null, null, null] },
+      { m: 8,  sec: "intro", label: "A7·Bbmaj7·C7·Dbdim7", tag: "屬/過門", tcls: "tag-dom", sub: "1·2·3·4每拍一和弦", beats: ["A7_6", null, "Bbmaj7_6", null, "C7_8", null, "Dbdim7_9", null] },
+      // [B] Verse (9..24)
+      { m: 9,  sec: "verse", label: "Dm7",          tag: "vi 小",  tcls: "tag-min", sub: "6弦10·4弦10·3弦10", beats: ["Dm7_10", null, null, null, null, null, null, null] },
+      { m: 10, sec: "verse", label: "(Dm7)",        tag: "延音",   tcls: "tag-min", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
+      { m: 11, sec: "verse", label: "Gm7",          tag: "ii 小",  tcls: "tag-min", sub: "6弦3·4弦3·3弦3",   beats: ["Gm7_3", null, null, null, null, null, null, null] },
+      { m: 12, sec: "verse", label: "(Gm7)",        tag: "延音",   tcls: "tag-min", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
+      { m: 13, sec: "verse", label: "C7sus4 → C7",  tag: "V 屬七", tcls: "tag-dom", sub: "1拍sus4 · 4&C7", beats: ["C7sus4_3", null, null, null, null, null, null, "C7_3"] },
+      { m: 14, sec: "verse", label: "(C7)",         tag: "延音",   tcls: "tag-dom", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
+      { m: 15, sec: "verse", label: "Fmaj7",        tag: "I 大",   tcls: "tag-maj", sub: "6弦1·4弦2·3弦2",   beats: ["Fmaj7_1", null, null, null, null, null, null, null] },
+      { m: 16, sec: "verse", label: "A7",           tag: "V/vi 屬", tcls: "tag-dom", sub: "6弦5·4弦5·3弦6",  beats: ["A7_6", null, null, null, null, null, null, null] },
+      { m: 17, sec: "verse", label: "Dm7",          tag: "vi 小",  tcls: "tag-min", sub: "6弦10·4弦10·3弦10", beats: ["Dm7_10", null, null, null, null, null, null, null] },
+      { m: 18, sec: "verse", label: "(Dm7)",        tag: "延音",   tcls: "tag-min", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
+      { m: 19, sec: "verse", label: "Gm7",          tag: "ii 小",  tcls: "tag-min", sub: "5弦10·4弦8·3弦10", beats: ["Gm7_10", null, null, null, null, null, null, null] },
+      { m: 20, sec: "verse", label: "(Gm7)",        tag: "延音",   tcls: "tag-min", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
+      { m: 21, sec: "verse", label: "C7sus4 → C7",  tag: "V 屬七", tcls: "tag-dom", sub: "1拍sus4 · 4&C7", beats: ["C7sus4_8", null, null, null, null, null, null, "C7_8"] },
+      { m: 22, sec: "verse", label: "(C7)",         tag: "延音",   tcls: "tag-dom", sub: "延音",           beats: [null, null, null, null, null, null, null, null] },
+      { m: 23, sec: "verse", label: "Fmaj7",        tag: "I 大",   tcls: "tag-maj", sub: "5弦8·4弦7·3弦9",   beats: ["Fmaj7_8", null, null, null, null, null, null, null] },
+      { m: 24, sec: "verse", label: "Em7 → A7",     tag: "小→屬七", tcls: "tag-dom", sub: "1拍Em7 · 2&A7",  beats: ["Em7_5", null, null, "A7_6", null, null, null, null] }
+    ];
+
+    function buildCoachGrid() {
+      const introEl = document.getElementById("coachIntroGrid");
+      const verseEl = document.getElementById("coachVerseGrid");
+      introEl.innerHTML = "";
+      verseEl.innerHTML = "";
+      SONG_BARS.forEach((b, idx) => {
+        const div = document.createElement("div");
+        div.className = "bar-card";
+        div.id = `barCard_${idx}`;
+        div.innerHTML = `<div class="bar-num"><span>第 ${b.m} 小節</span><span class="bar-tag ${b.tcls}">${b.tag}</span></div><div class="bar-chords">${b.label}</div><div class="bar-tab">${b.sub}</div>`;
+        div.onclick = () => startCoachFrom(idx);
+        (b.sec === "intro" ? introEl : verseEl).appendChild(div);
+      });
+    }
+    buildCoachGrid();
+    renderFretboard(VOICINGS.Bbmaj7_6);
+    updateSlidingWindow(0, 0, 23, VOICINGS.Bbmaj7_6);
+
+    // ===== AR Sheet Overlay (exact % bounding boxes on 1190x1683 langren_p1.png) =====
+    const AR_SHEET_W = 1190, AR_SHEET_H = 1683;
+    const AR_ROWS = [
+      { yTop: 345, yBot: 430, xs: [102, 391, 615, 908, 1132] },
+      { yTop: 527, yBot: 612, xs: [84, 362, 579, 796, 1128] },
+      { yTop: 735, yBot: 820, xs: [84, 342, 606, 869, 1132] },
+      { yTop: 890, yBot: 975, xs: [84, 342, 606, 869, 1132] },
+      { yTop: 1072, yBot: 1157, xs: [84, 342, 606, 869, 1132] },
+      { yTop: 1228, yBot: 1313, xs: [84, 342, 606, 869, 1125] }
+    ];
+    const AR_BARS = [];
+    AR_ROWS.forEach(r => {
+      for (let c = 0; c < 4; c++) {
+        AR_BARS.push({
+          left: (r.xs[c] / AR_SHEET_W) * 100,
+          width: ((r.xs[c + 1] - r.xs[c]) / AR_SHEET_W) * 100,
+          top: (r.yTop / AR_SHEET_H) * 100,
+          height: ((r.yBot - r.yTop) / AR_SHEET_H) * 100
+        });
+      }
+    });
+
+    function buildArOverlay() {
+      const layer = document.getElementById("arOverlayLayer");
+      if (!layer) return;
+      AR_BARS.forEach((b, idx) => {
+        const hit = document.createElement("div");
+        hit.style.position = "absolute";
+        hit.style.left = b.left + "%";
+        hit.style.top = b.top + "%";
+        hit.style.width = b.width + "%";
+        hit.style.height = b.height + "%";
+        hit.style.cursor = "pointer";
+        hit.title = `點擊從第 ${idx + 1} 小節開始陪練`;
+        hit.onclick = () => startCoachFrom(idx);
+        layer.appendChild(hit);
+      });
+    }
+
+    function renderMiniChordBox(svgId, v) {
+      const svg = document.getElementById(svgId);
+      if (!svg || !v) return;
+      const posFrets = v.frets.filter(f => f > 0);
+      const minF = posFrets.length ? Math.min(...posFrets) : 1;
+      const maxF = posFrets.length ? Math.max(...posFrets) : 4;
+      const startFret = maxF <= 4 ? 1 : minF;
+      const numFrets = 4;
+      const x0 = 38, y0 = 26, strGap = 24, fretH = 26;
+      const fColors = ["", "#38bdf8", "#34d399", "#fbbf24", "#f472b6"];
+      let out = "";
+
+      // Fret position label if > 1
+      if (startFret > 1) {
+        out += `<text x="10" y="${y0 + fretH * 0.65}" fill="#38bdf8" font-size="12" font-weight="900">${startFret}fr</text>`;
+      }
+      // Top nut or fret line
+      out += `<line x1="${x0}" y1="${y0}" x2="${x0 + 5 * strGap}" y2="${y0}" stroke="${startFret === 1 ? "#e2e8f0" : "#64748b"}" stroke-width="${startFret === 1 ? 4 : 1.5}"/>`;
+      for (let f = 1; f <= numFrets; f++) {
+        const y = y0 + f * fretH;
+        out += `<line x1="${x0}" y1="${y}" x2="${x0 + 5 * strGap}" y2="${y}" stroke="#475569" stroke-width="1.3"/>`;
+      }
+      // 6 vertical strings (left = 6E, right = 1E)
+      const sLabels = ["6", "5", "4", "3", "2", "1"];
+      for (let s = 0; s < 6; s++) {
+        const x = x0 + s * strGap;
+        out += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + numFrets * fretH}" stroke="#64748b" stroke-width="${1.8 - s * 0.14}"/>`;
+        out += `<text x="${x}" y="${y0 + numFrets * fretH + 15}" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="middle">${sLabels[s]}弦</text>`;
+
+        const fVal = v.frets[s];
+        const fin = v.fingers[s];
+        if (fVal < 0) {
+          out += `<text x="${x}" y="${y0 - 8}" fill="#f87171" font-size="12" font-weight="900" text-anchor="middle">×</text>`;
+        } else if (fVal === 0) {
+          out += `<circle cx="${x}" cy="${y0 - 11}" r="4.2" fill="none" stroke="#34d399" stroke-width="1.8"/>`;
+        } else {
+          const relF = fVal - startFret + 1;
+          if (relF >= 1 && relF <= numFrets) {
+            const cy = y0 + (relF - 0.5) * fretH;
+            const col = fColors[fin] || "#38bdf8";
+            out += `<circle cx="${x}" cy="${cy}" r="10" fill="${col}" stroke="#0b1120" stroke-width="1.5"/>`;
+            out += `<text x="${x}" y="${cy + 4}" fill="#0b1120" font-size="11" font-weight="900" text-anchor="middle">${fin || ""}</text>`;
+          }
+        }
+      }
+      svg.innerHTML = out;
+    }
+
+    function formatBeatLabel(subIdx) {
+      const q = Math.floor(subIdx / 2) + 1;
+      return (subIdx % 2 === 1) ? `${q}&` : `${q}`;
+    }
+
+    function updateArOverlay(barIdx, subIdx, activeVoicing, countInNum = null) {
+      const b = AR_BARS[barIdx];
+      const box = document.getElementById("arActiveBox");
+      const cursor = document.getElementById("arBeatCursor");
+      const badge = document.getElementById("arFloatingBadge");
+      if (!b || !box || !cursor || !badge) return;
+
+      box.style.left = b.left + "%";
+      box.style.top = b.top + "%";
+      box.style.width = b.width + "%";
+      box.style.height = b.height + "%";
+
+      const beatFrac = barIdx === 7
+        ? (0.12 + (Math.max(0, Math.min(7, subIdx)) / 7) * 0.78)
+        : (0.08 + (Math.max(0, Math.min(7, subIdx)) / 7) * 0.74);
+      cursor.style.left = (b.left + b.width * beatFrac) + "%";
+      cursor.style.top = (b.top - 0.3) + "%";
+      cursor.style.height = (b.height + 0.6) + "%";
+
+      const bar = SONG_BARS[barIdx];
+      const cName = activeVoicing ? activeVoicing.name : bar.label;
+      const bLabel = formatBeatLabel(subIdx);
+      badge.textContent = countInNum
+        ? `預備 ${countInNum} → 第 ${bar.m} 小節`
+        : `▶ 第${bar.m}小節 第${bLabel}拍 · ${cName}`;
+      badge.style.left = Math.min(72, Math.max(2, b.left)) + "%";
+      badge.style.top = Math.max(1, b.top - 2.6) + "%";
+
+      // Update floating chord diagram window
+      document.getElementById("arWinBarInfo").textContent = countInNum
+        ? `預備拍 ${countInNum} · 準備第 ${bar.m} 小節`
+        : `第 ${bar.m} 小節 · 第 ${bLabel} 拍${subIdx % 2 === 1 ? "（反拍）" : ""}`;
+      document.getElementById("arWinChordName").textContent = cName;
+      if (activeVoicing) {
+        renderMiniChordBox("arMiniDiagramSvg", activeVoicing);
+        document.getElementById("arWinTabText").textContent = activeVoicing.tab;
+      }
+    }
+
+    buildArOverlay();
+    updateArOverlay(0, 0, VOICINGS.Bbmaj7_6);
+
+    // ===== Ear Training: Major vs Minor =====
+    let earCtx = null;
+    let earQuiz = null; // { rootName, isMajor, midis }
+    let earOk = 0, earTotal = 0;
+
+    function ensureEarCtx() {
+      if (!earCtx) earCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (earCtx.state === "suspended") earCtx.resume();
+      return earCtx;
+    }
+
+    function playArpeggio(ctx, midis, startTime, stepSec) {
+      midis.forEach((m, idx) => {
+        playGuitarVoicing(ctx, [m], startTime + idx * stepSec, 1.1);
+      });
+    }
+
+    document.getElementById("earAbBtn").onclick = () => {
+      const ctx = ensureEarCtx();
+      const now = ctx.currentTime + 0.05;
+      const lv = document.getElementById("earModeSel").value;
+      if (lv === "fixed_arp") {
+        playArpeggio(ctx, [48, 52, 55], now, 0.28);
+        playArpeggio(ctx, [48, 51, 55], now + 1.5, 0.28);
+        document.getElementById("earFeedback").textContent = "注意聽第 2 顆音！第一組 C 大調（第2音比較高、亮）；1.5秒後 Cm 小調（第2音掉1格、微酸）。";
+      } else {
+        playGuitarVoicing(ctx, [48, 52, 55, 60], now, 1.3);
+        playGuitarVoicing(ctx, [48, 51, 55, 60], now + 1.5, 1.3);
+        document.getElementById("earFeedback").textContent = "第一聲：C 大調（明亮開朗） → 1.5秒後：Cm 小調（只差中間 1 個半音，變微酸憂鬱！）";
+      }
+    };
+
+    function playCurrentQuiz() {
+      if (!earQuiz) return;
+      const ctx = ensureEarCtx();
+      if (earQuiz.arp) {
+        playArpeggio(ctx, earQuiz.midis.slice(0, 3), ctx.currentTime + 0.05, 0.28);
+      } else {
+        playGuitarVoicing(ctx, earQuiz.midis, ctx.currentTime + 0.05, 1.6);
+      }
+    }
+
+    document.getElementById("earQuizBtn").onclick = () => {
+      const lv = document.getElementById("earModeSel").value;
+      const rootIdx = (lv === "rand_strum") ? Math.floor(Math.random() * 7) : 0; // Lv1/Lv2 lock C root
+      const rootMidi = 48 + rootIdx;
+      const isMajor = Math.random() < 0.5;
+      const third = isMajor ? 4 : 3;
+      earQuiz = {
+        rootName: NOTE_NAMES[rootIdx],
+        isMajor,
+        arp: (lv === "fixed_arp"),
+        midis: [rootMidi, rootMidi + third, rootMidi + 7, rootMidi + 12]
+      };
+      document.getElementById("earReplayBtn").disabled = false;
+      document.getElementById("earAnsMaj").disabled = false;
+      document.getElementById("earAnsMin").disabled = false;
+      document.getElementById("earFeedback").textContent = earQuiz.arp
+        ? "專心聽第 2 顆音的高度：亮且高（Major）還是微沉收斂（Minor）？"
+        : "請聽這組和弦的氣氛：明亮開朗（Major）還是憂鬱微酸（Minor）？";
+      playCurrentQuiz();
+    };
+
+    document.getElementById("earReplayBtn").onclick = playCurrentQuiz;
+
+    function checkEarAns(guessMajor) {
+      if (!earQuiz) return;
+      earTotal++;
+      const correct = (guessMajor === earQuiz.isMajor);
+      if (correct) earOk++;
+      const pct = Math.round((earOk / earTotal) * 100);
+      document.getElementById("earScorePill").textContent = `戰績：${earOk} / ${earTotal}（${pct}%）`;
+      const ansLabel = earQuiz.isMajor ? `${earQuiz.rootName} Major（大調）` : `${earQuiz.rootName}m Minor（小調）`;
+      document.getElementById("earFeedback").innerHTML = correct
+        ? `<span style="color:#34d399;font-weight:700;">✅ 答對了！這題就是 ${ansLabel}。</span>`
+        : `<span style="color:#f87171;font-weight:700;">❌ 差一點！正確答案是 ${ansLabel}，可以點「再聽一次」感受一下。</span>`;
+      document.getElementById("earAnsMaj").disabled = true;
+      document.getElementById("earAnsMin").disabled = true;
+    }
+    document.getElementById("earAnsMaj").onclick = () => checkEarAns(true);
+    document.getElementById("earAnsMin").onclick = () => checkEarAns(false);
+
+    let coachCtx = null;
+    let coachPlaying = false;
+    let coachTimer = null;
+    let coachClickOn = true;
+    let coachSubOn = true;
+    let coachVisualOnly = false;
+    let coachActiveChord = null;
+    let coachCurrentBarIdx = 0;
+    let coachCurrentBeatIdx = 0;
+
+    // Flatten every beat that introduces a chord (respecting current section range)
+    function getCoachRange() {
+      const sel = document.getElementById("coachSectionSel").value;
+      if (sel === "intro") return { rangeStart: 0, rangeEnd: 7 };
+      if (sel === "verse") return { rangeStart: 8, rangeEnd: 23 };
+      return { rangeStart: 0, rangeEnd: 23 };
+    }
+
+    document.getElementById("coachSectionSel").onchange = () => {
+      if (coachPlaying) stopCoach(false);
+      else {
+        const { rangeStart } = getCoachRange();
+        previewCoachStep(rangeStart, 0, false);
+      }
+    };
+
+    function getChordSteps() {
+      const { rangeStart, rangeEnd } = getCoachRange();
+      const steps = [];
+      for (let b = rangeStart; b <= rangeEnd; b++) {
+        for (let bt = 0; bt < 8; bt++) {
+          const vk = SONG_BARS[b].beats[bt];
+          if (vk && VOICINGS[vk]) {
+            steps.push({ barIdx: b, beatIdx: bt, vKey: vk });
+          }
+        }
+      }
+      return steps;
+    }
+
+    function previewCoachStep(barIdx, beatIdx, playSound) {
+      const { rangeStart, rangeEnd } = getCoachRange();
+      coachCurrentBarIdx = barIdx;
+      coachCurrentBeatIdx = beatIdx;
+
+      document.querySelectorAll(".bar-card.active").forEach(el => el.classList.remove("active"));
+      const card = document.getElementById(`barCard_${barIdx}`);
+      if (card) card.classList.add("active");
+      document.querySelectorAll("#coachBeats .beat-dot").forEach((d, i) => d.classList.toggle("on", i === Math.floor(beatIdx / 2)));
+
+      const bLabel = formatBeatLabel(beatIdx);
+      const vKey = SONG_BARS[barIdx].beats[beatIdx];
+      if (vKey && VOICINGS[vKey]) {
+        coachActiveChord = VOICINGS[vKey];
+        updateSlidingWindow(barIdx, rangeStart, rangeEnd, coachActiveChord);
+        updateArOverlay(barIdx, beatIdx, coachActiveChord);
+        renderFretboard(coachActiveChord);
+        document.getElementById("swNowSub").textContent = `第 ${SONG_BARS[barIdx].m} 小節第 ${bLabel} 拍 · ${coachActiveChord.tab}`;
+        document.getElementById("coachFingerTip").innerHTML = `💡 <strong>運指建議：</strong>${coachActiveChord.tip}`;
+        if (playSound) {
+          const ctx = ensureEarCtx();
+          playGuitarVoicing(ctx, coachActiveChord.midis, ctx.currentTime + 0.03, 1.3);
+        }
+      }
+      document.getElementById("coachNextHint").textContent =
+        `第 ${SONG_BARS[barIdx].m} 小節第 ${bLabel} 拍（${coachActiveChord ? coachActiveChord.name : ""}）｜按 ← / → 逐個和弦切換、空白鍵繼續`;
+    }
+
+    function stepCoachChord(delta) {
+      const steps = getChordSteps();
+      if (steps.length === 0) return;
+      let curStep = steps.findIndex(s => s.barIdx === coachCurrentBarIdx && s.beatIdx === coachCurrentBeatIdx);
+      if (curStep < 0) {
+        curStep = steps.findIndex(s => s.barIdx >= coachCurrentBarIdx);
+        if (curStep < 0) curStep = 0;
+      } else {
+        curStep = (curStep + delta + steps.length) % steps.length;
+      }
+      const target = steps[curStep];
+      previewCoachStep(target.barIdx, target.beatIdx, true);
+    }
+
+    function midiToHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+    function playClick(ctx, time, kind) {
+      if (coachVisualOnly || !coachClickOn) return;
+      if (kind === "sub" && !coachSubOn) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const freq = kind === "accent" ? 1320 : (kind === "sub" ? 2100 : 880);
+      const vol = kind === "accent" ? 0.22 : (kind === "sub" ? 0.065 : 0.13);
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + (kind === "sub" ? 0.03 : 0.055));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.06);
+    }
+
+    function playGuitarVoicing(ctx, midis, time, durSec) {
+      midis.forEach((midi, idx) => {
+        const t = time + idx * 0.018; // subtle strum stagger
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        osc1.type = "triangle";
+        osc2.type = "sawtooth";
+        const f = midiToHz(midi);
+        osc1.frequency.setValueAtTime(f, t);
+        osc2.frequency.setValueAtTime(f, t);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(2400, t);
+        filter.frequency.exponentialRampToValueAtTime(680, t + Math.min(durSec, 1.8));
+
+        const g1 = ctx.createGain();
+        const g2 = ctx.createGain();
+        g1.gain.value = 0.75;
+        g2.gain.value = 0.22;
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.001, t);
+        env.gain.linearRampToValueAtTime(0.20, t + 0.012);
+        env.gain.exponentialRampToValueAtTime(0.0015, t + durSec);
+
+        osc1.connect(g1); osc2.connect(g2);
+        g1.connect(filter); g2.connect(filter);
+        filter.connect(env);
+        env.connect(ctx.destination);
+        osc1.start(t); osc2.start(t);
+        osc1.stop(t + durSec + 0.05);
+        osc2.stop(t + durSec + 0.05);
+      });
+    }
+
+    function syncCoachPlayUI(isPlaying, keepPosition = true) {
+      const topBtn = document.getElementById("coachPlayBtn");
+      const floatBtn = document.getElementById("arFloatPlayBtn");
+      if (isPlaying) {
+        if (topBtn) {
+          topBtn.textContent = "⏸ 暫停（保留進度）";
+          topBtn.className = "danger";
+        }
+        if (floatBtn) {
+          floatBtn.textContent = "⏸ 暫停";
+          floatBtn.className = "danger";
+        }
+      } else {
+        if (topBtn) {
+          topBtn.textContent = keepPosition ? "▶ 繼續陪練" : "▶ 開始陪練播放";
+          topBtn.className = "primary";
+        }
+        if (floatBtn) {
+          floatBtn.textContent = keepPosition ? "▶ 繼續" : "▶ 播放";
+          floatBtn.className = "primary";
+        }
+      }
+    }
+
+    let arCleanMode = false;
+    function setArCleanMode(clean) {
+      arCleanMode = !!clean;
+      const wrap = document.getElementById("arSheetWrap");
+      const win = document.getElementById("arFloatWindow");
+      const arBtn = document.getElementById("arModeArBtn");
+      const cleanBtn = document.getElementById("arModeCleanBtn");
+      const floatCleanBtn = document.getElementById("arFloatCleanBtn");
+      const titleEl = document.getElementById("arSheetTitle");
+      const subEl = document.getElementById("arSheetSubtitle");
+
+      if (wrap) wrap.classList.toggle("clean-mode", arCleanMode);
+      if (win) win.classList.toggle("clean-mode", arCleanMode);
+      if (arBtn) arBtn.classList.toggle("active", !arCleanMode);
+      if (cleanBtn) cleanBtn.classList.toggle("active", arCleanMode);
+      if (floatCleanBtn) {
+        floatCleanBtn.textContent = arCleanMode ? "✨ AR" : "🎼";
+        floatCleanBtn.title = arCleanMode ? "切回 AR 追蹤模式" : "切換為純淨原譜（無標註）";
+      }
+      if (titleEl) {
+        titleEl.textContent = arCleanMode
+          ? "🎼 純淨原譜模式（無任何標註，可直接照原譜彈奏）"
+          : "📄 原譜 AR 實時疊加追蹤（直接點擊樂譜任一小節即可從該處開始）";
+      }
+      if (subEl) {
+        subEl.textContent = arCleanMode
+          ? "已隱藏所有框線、拍子游標與懸浮和弦圖 ｜ 點擊樂譜任一小節仍可從該處播放"
+          : "藍框＝當前小節 ｜ 橘線＝目前拍子位置 ｜ 懸浮標籤＝即時和弦與指法";
+      }
+    }
+
+    function stopCoach(keepPosition = true) {
+      coachPlaying = false;
+      clearInterval(coachTimer);
+      coachTimer = null;
+      if (coachCtx) {
+        coachCtx.close();
+        coachCtx = null;
+      }
+      document.querySelectorAll("#coachBeats .beat-dot").forEach(el => el.classList.remove("on"));
+      syncCoachPlayUI(false, keepPosition);
+      if (!keepPosition) {
+        const { rangeStart } = getCoachRange();
+        previewCoachStep(rangeStart, 0, false);
+      }
+    }
+
+    function startCoachFrom(startIdx) {
+      if (coachPlaying) stopCoach(true);
+      const { rangeStart, rangeEnd } = getCoachRange();
+      let barIdx = (startIdx != null && startIdx >= rangeStart && startIdx <= rangeEnd)
+        ? startIdx
+        : (coachCurrentBarIdx >= rangeStart && coachCurrentBarIdx <= rangeEnd ? coachCurrentBarIdx : rangeStart);
+      coachCurrentBarIdx = barIdx;
+
+      coachCtx = new (window.AudioContext || window.webkitAudioContext)();
+      coachPlaying = true;
+      syncCoachPlayUI(true, true);
+
+      const bpm = Number(document.getElementById("coachBpmSel").value);
+      const avDelayMs = Number(document.getElementById("coachAvDelaySel").value) || 0;
+      const beatSec = 60 / bpm;
+      const eighthSec = beatSec / 2;
+      let countInBeats = 4; // 4-beat count-in
+      let subInBar = 0;     // 0..7 eighth-note slots
+      let nextTime = coachCtx.currentTime + 0.08;
+
+      function scheduleStep() {
+        if (!coachPlaying || !coachCtx) return;
+        while (nextTime < coachCtx.currentTime + 0.25) {
+          if (countInBeats > 0) {
+            const bIdx = 4 - countInBeats;
+            playClick(coachCtx, nextTime, bIdx === 0 ? "accent" : "beat");
+            const uiWait = Math.max(0, (nextTime - coachCtx.currentTime) * 1000 + avDelayMs);
+            const num = 5 - countInBeats;
+            setTimeout(() => {
+              if (!coachPlaying) return;
+              document.getElementById("swNowChord").textContent = `預備 ${num}`;
+              document.getElementById("swNowSub").textContent = `準備第 ${SONG_BARS[barIdx].m} 小節：${SONG_BARS[barIdx].label}`;
+              updateArOverlay(barIdx, 0, coachActiveChord, num);
+              document.querySelectorAll("#coachBeats .beat-dot").forEach((d, i) => d.classList.toggle("on", i === bIdx));
+            }, uiWait);
+            countInBeats--;
+            nextTime += beatSec;
+            continue;
+          }
+
+          const bar = SONG_BARS[barIdx];
+          const vKey = bar.beats[subInBar];
+          if (subInBar % 2 === 0) {
+            playClick(coachCtx, nextTime, subInBar === 0 ? "accent" : "beat");
+          } else {
+            playClick(coachCtx, nextTime, "sub");
+          }
+
+          if (vKey && VOICINGS[vKey]) {
+            // Calculate sustain duration in eighth notes until next chord event
+            let sustainEighths = 1;
+            let tBar = barIdx, tSub = subInBar;
+            for (let k = 0; k < 16; k++) {
+              tSub++;
+              if (tSub >= 8) { tSub = 0; tBar++; if (tBar > rangeEnd) tBar = rangeStart; }
+              if (SONG_BARS[tBar].beats[tSub] !== null) break;
+              sustainEighths++;
+            }
+            if (!coachVisualOnly) {
+              playGuitarVoicing(coachCtx, VOICINGS[vKey].midis, nextTime, sustainEighths * eighthSec * 0.96);
+            }
+          }
+
+          const curBarIdx = barIdx;
+          const curSub = subInBar;
+          const curVKey = vKey;
+          const uiDelay = Math.max(0, (nextTime - coachCtx.currentTime) * 1000 + avDelayMs);
+          setTimeout(() => {
+            if (!coachPlaying) return;
+            document.querySelectorAll(".bar-card.active").forEach(el => el.classList.remove("active"));
+            const card = document.getElementById(`barCard_${curBarIdx}`);
+            if (card) card.classList.add("active");
+            document.querySelectorAll("#coachBeats .beat-dot").forEach((d, i) => d.classList.toggle("on", i === Math.floor(curSub / 2)));
+            if (curVKey && VOICINGS[curVKey]) {
+              coachActiveChord = VOICINGS[curVKey];
+            }
+            if (coachActiveChord) {
+              coachCurrentBarIdx = curBarIdx;
+              coachCurrentBeatIdx = curSub;
+              updateSlidingWindow(curBarIdx, rangeStart, rangeEnd, coachActiveChord);
+              updateArOverlay(curBarIdx, curSub, coachActiveChord);
+              renderFretboard(coachActiveChord);
+              document.getElementById("coachFingerTip").innerHTML = `💡 <strong>運指建議：</strong>${coachActiveChord.tip}`;
+            }
+            const nextBar = SONG_BARS[curBarIdx + 1 > rangeEnd ? rangeStart : curBarIdx + 1];
+            document.getElementById("coachNextHint").textContent = `第 ${SONG_BARS[curBarIdx].m} 小節 第${formatBeatLabel(curSub)}拍 · 下一小節準備：${nextBar.label}`;
+          }, uiDelay);
+
+          subInBar++;
+          if (subInBar >= 8) {
+            subInBar = 0;
+            barIdx++;
+            if (barIdx > rangeEnd) barIdx = rangeStart;
+          }
+          nextTime += eighthSec;
+        }
+      }
+
+      scheduleStep();
+      coachTimer = setInterval(scheduleStep, 50);
+    }
+
+    document.getElementById("coachPlayBtn").onclick = () => {
+      if (coachPlaying) stopCoach(true);
+      else startCoachFrom(null);
+    };
+    document.getElementById("arFloatPlayBtn").onclick = () => {
+      if (coachPlaying) stopCoach(true);
+      else startCoachFrom(null);
+    };
+    document.getElementById("coachResetBtn").onclick = () => {
+      stopCoach(false);
+    };
+    document.getElementById("arFloatResetBtn").onclick = () => {
+      stopCoach(false);
+    };
+    document.getElementById("arModeArBtn").onclick = () => setArCleanMode(false);
+    document.getElementById("arModeCleanBtn").onclick = () => setArCleanMode(true);
+    document.getElementById("arFloatCleanBtn").onclick = () => setArCleanMode(!arCleanMode);
+    document.getElementById("coachClickBtn").onclick = () => {
+      coachClickOn = !coachClickOn;
+      const b = document.getElementById("coachClickBtn");
+      b.textContent = coachClickOn ? "🔔 節拍器：開" : "🔕 節拍器：關";
+      b.classList.toggle("active", coachClickOn);
+    };
+    document.getElementById("coachSubBtn").onclick = () => {
+      coachSubOn = !coachSubOn;
+      const b = document.getElementById("coachSubBtn");
+      b.textContent = coachSubOn ? "🎵 8分細拍(&)：開" : "🎵 8分細拍(&)：關";
+      b.classList.toggle("active", coachSubOn);
+    };
+    document.getElementById("coachVisualOnlyBtn").onclick = () => {
+      coachVisualOnly = !coachVisualOnly;
+      const b = document.getElementById("coachVisualOnlyBtn");
+      b.textContent = coachVisualOnly ? "🔇 純畫面靜音：開" : "🔇 純畫面靜音：關";
+      b.classList.toggle("active", coachVisualOnly);
+    };
+
+    // ===== Chord Lookup & Movable Voicing Guide =====
+    const OPEN_STD_MIDI = [40, 45, 50, 55, 59, 64]; // 6E, 5A, 4D, 3G, 2B, 1E
+    const FLAT_NOTE_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    const QUALITY_INFO = {
+      "":      { suffix: "",      label: "大三和弦 (Major)",    intervals: [0, 4, 7],     degrees: "1 - 3 - 5" },
+      "m":     { suffix: "m",     label: "小三和弦 (Minor)",    intervals: [0, 3, 7],     degrees: "1 - b3 - 5" },
+      "7":     { suffix: "7",     label: "屬七和弦 (Dom 7)",    intervals: [0, 4, 7, 10], degrees: "1 - 3 - 5 - b7" },
+      "maj7":  { suffix: "maj7",  label: "大七和弦 (Maj 7)",    intervals: [0, 4, 7, 11], degrees: "1 - 3 - 5 - 7" },
+      "m7":    { suffix: "m7",    label: "小七和弦 (Min 7)",    intervals: [0, 3, 7, 10], degrees: "1 - b3 - 5 - b7" },
+      "sus4":  { suffix: "sus4",  label: "掛四和弦 (Sus4)",     intervals: [0, 5, 7],     degrees: "1 - 4 - 5" },
+      "7sus4": { suffix: "7sus4", label: "屬七掛四 (7sus4)",    intervals: [0, 5, 7, 10], degrees: "1 - 4 - 5 - b7" },
+      "dim":   { suffix: "dim",   label: "減三和弦 (Dim)",      intervals: [0, 3, 6],     degrees: "1 - b3 - b5" },
+      "dim7":  { suffix: "dim7",  label: "減七和弦 (Dim7)",     intervals: [0, 3, 6, 9],  degrees: "1 - b3 - b5 - bb7" },
+      "add9":  { suffix: "add9",  label: "加九和弦 (Add9)",     intervals: [0, 4, 7, 2],  degrees: "1 - 3 - 5 - 9" },
+      "5":     { suffix: "5",     label: "強力五和弦 (Power)",  intervals: [0, 7],        degrees: "1 - 5" }
+    };
+
+    const CURATED_VOICINGS = {
+      "C":      [{ tag: "開放把位（最常用）", frets: [-1, 3, 2, 0, 1, 0], fingers: [0, 3, 2, 0, 1, 0], tip: "無名指(3) 5弦3格、中指(2) 4弦2格、食指(1) 2弦1格，第6弦不彈（×）。指尖垂直立起才不會悶到 3弦與 1弦。" }],
+      "Cm":     [
+        { tag: "標準封閉（第3格 A型）", frets: [-1, 3, 5, 5, 4, 3], fingers: [0, 1, 3, 4, 2, 1], tip: "食指(1)橫按第 3 格（1～5弦），中指(2)按 2弦4格，無名指(3)按 4弦5格，小指(4)按 3弦5格。第 6 弦不彈（×）。" },
+        { tag: "簡易免封閉（高音4弦）", frets: [-1, -1, 5, 5, 4, 3], fingers: [0, 0, 3, 4, 2, 1], tip: "若第 3 格食指大橫按還按不緊，可以先只按高音 4 條弦：無名指(3) 4弦5格、小指(4) 3弦5格、中指(2) 2弦4格、食指(1) 1弦3格。" }
+      ],
+      "D":      [{ tag: "開放把位", frets: [-1, -1, 0, 2, 3, 2], fingers: [0, 0, 0, 1, 3, 2], tip: "食指(1) 3弦2格、中指(2) 1弦2格、無名指(3) 2弦3格，第 4 弦空弦為根音 D，5·6 弦不彈。" }],
+      "Dm":     [{ tag: "開放把位", frets: [-1, -1, 0, 2, 3, 1], fingers: [0, 0, 0, 2, 3, 1], tip: "中指(2) 3弦2格、無名指(3) 2弦3格、食指(1) 1弦1格，第 4 弦空弦，5·6 弦不彈。" }],
+      "Dm7":    [
+        { tag: "開放把位（初學好按）", frets: [-1, -1, 0, 2, 1, 1], fingers: [0, 0, 0, 2, 1, 1], tip: "食指(1)同時平壓 1·2 弦第 1 格，中指(2)按 3弦2格，第 4 弦空弦。" },
+        { tag: "第 5 格 A型小七", frets: [-1, 5, 7, 5, 6, 5], fingers: [0, 1, 3, 1, 2, 1], tip: "食指(1)第 5 格橫按（1～5弦），無名指(3) 4弦7格、中指(2) 2弦6格。" }
+      ],
+      "E":      [{ tag: "開放把位", frets: [0, 2, 2, 1, 0, 0], fingers: [0, 2, 3, 1, 0, 0], tip: "中指(2) 5弦2格、無名指(3) 4弦2格、食指(1) 3弦1格，6條弦全刷。" }],
+      "Em":     [{ tag: "開放把位（最簡單）", frets: [0, 2, 2, 0, 0, 0], fingers: [0, 2, 3, 0, 0, 0], tip: "只需中指(2) 5弦2格、無名指(3) 4弦2格，6條弦全刷，非常適合練習小調暗淡聲響。" }],
+      "Em7":    [{ tag: "開放把位（1根手指）", frets: [0, 2, 0, 0, 0, 0], fingers: [0, 2, 0, 0, 0, 0], tip: "只按 5弦2格，其餘全空弦！" }],
+      "F":      [
+        { tag: "標準第1格封閉（E型）", frets: [1, 3, 3, 2, 1, 1], fingers: [1, 3, 4, 2, 1, 1], tip: "食指(1)第 1 格大橫按，中指(2) 3弦2格，無名指(3) 5弦3格，小指(4) 4弦3格。" },
+        { tag: "簡易小 F（免大封閉）", frets: [-1, -1, 3, 2, 1, 1], fingers: [0, 0, 3, 2, 1, 1], tip: "食指(1)平壓 1·2 弦第 1 格，中指(2) 3弦2格，無名指(3) 4弦3格，5·6 弦不彈。" }
+      ],
+      "Fmaj7":  [
+        { tag: "開放把位（柔和好按）", frets: [-1, -1, 3, 2, 1, 0], fingers: [0, 0, 3, 2, 1, 0], tip: "無名指(3) 4弦3格、中指(2) 3弦2格、食指(1) 2弦1格、1弦空弦（0）。" },
+        { tag: "第 1 格 Shell Voicing", frets: [1, -1, 2, 2, -1, -1], fingers: [1, 0, 2, 3, 0, 0], tip: "食指(1) 6弦1格、中指(2) 4弦2格、無名指(3) 3弦2格（《浪人的...》所用指型）。" }
+      ],
+      "G":      [{ tag: "開放把位", frets: [3, 2, 0, 0, 0, 3], fingers: [2, 1, 0, 0, 0, 3], tip: "中指(2) 6弦3格、食指(1) 5弦2格、無名指(3) 1弦3格，6條弦全刷。" }],
+      "G7":     [{ tag: "開放把位", frets: [3, 2, 0, 0, 0, 1], fingers: [3, 2, 0, 0, 0, 1], tip: "無名指(3) 6弦3格、中指(2) 5弦2格、食指(1) 1弦1格，產生強烈想回 C 的緊張感。" }],
+      "A":      [{ tag: "開放把位", frets: [-1, 0, 2, 2, 2, 0], fingers: [0, 0, 1, 2, 3, 0], tip: "食指(1) 4弦2格、中指(2) 3弦2格、無名指(3) 2弦2格，第 6 弦不彈。" }],
+      "Am":     [{ tag: "開放把位", frets: [-1, 0, 2, 2, 1, 0], fingers: [0, 0, 2, 3, 1, 0], tip: "中指(2) 4弦2格、無名指(3) 3弦2格、食指(1) 2弦1格，第 5 弦空弦為根音 A。" }],
+      "Am7":    [{ tag: "開放把位", frets: [-1, 0, 2, 0, 1, 0], fingers: [0, 0, 2, 0, 1, 0], tip: "中指(2) 4弦2格、食指(1) 2弦1格，第 3·5·1 弦空弦。" }],
+      "A7":     [{ tag: "開放把位", frets: [-1, 0, 2, 0, 2, 0], fingers: [0, 0, 1, 0, 2, 0], tip: "食指(1) 4弦2格、中指(2) 2弦2格，3弦空弦。" }]
+    };
+
+    function fretsToMidis(frets) {
+      const m = [];
+      for (let i = 0; i < 6; i++) {
+        if (frets[i] >= 0) m.push(OPEN_STD_MIDI[i] + frets[i]);
+      }
+      return m;
+    }
+
+    function parseChordQuery(raw) {
+      let s = (raw || "").trim();
+      if (!s) return null;
+      // Voice-input friendly aliases (e.g. "C麥", "C麦", "C小調", "降B大七")
+      s = s.replace(/\s+/g, "")
+           .replace(/麥|麦/g, "m")
+           .replace(/小調|小三/g, "m")
+           .replace(/大調|大三/g, "")
+           .replace(/大七/g, "maj7")
+           .replace(/小七/g, "m7")
+           .replace(/屬七/g, "7")
+           .replace(/升/g, "#")
+           .replace(/降/g, "b")
+           .replace(/♭/g, "b")
+           .replace(/♯/g, "#");
+      const m = s.match(/^([A-Ga-g])([#b]?)(.*)$/);
+      if (!m) return null;
+      let rootStr = m[1].toUpperCase() + m[2];
+      const normMap = {
+        "C":0, "C#":1, "DB":1, "D":2, "D#":3, "EB":3, "E":4,
+        "F":5, "F#":6, "GB":6, "G":7, "G#":8, "AB":8, "A":9, "A#":10, "BB":10, "B":11
+      };
+      const rootPc = normMap[rootStr.toUpperCase()];
+      if (rootPc === undefined) return null;
+      let q = m[3].toLowerCase();
+      if (q === "maj" || q === "major") q = "";
+      else if (q === "min" || q === "minor" || q === "-") q = "m";
+      else if (q === "m7b5") q = "m7";
+      else if (q === "M7" || m[3] === "M7") q = "maj7";
+      if (!QUALITY_INFO[q]) return null;
+      const displayRoot = (m[2] === "b") ? FLAT_NOTE_NAMES[rootPc] : NOTE_NAMES[rootPc];
+      return { rootPc, displayRoot, quality: q, canonical: displayRoot + QUALITY_INFO[q].suffix };
+    }
+
+    function buildMovableVoicings(rootPc, displayRoot, quality) {
+      const results = [];
+      const f6 = (rootPc - 4 + 12) % 12; // 6th string (E=4) fret
+      const f5 = (rootPc - 9 + 12) % 12; // 5th string (A=9) fret
+      const s6 = f6 === 0 ? 12 : f6;
+      const s5 = f5 === 0 ? 12 : f5;
+
+      const shapes5 = {
+        "":      { offs: [-1, 0, 2, 2, 2, 0], fingers: [0, 1, 2, 3, 4, 1], name: "A型封閉（5弦根音）" },
+        "m":     { offs: [-1, 0, 2, 2, 1, 0], fingers: [0, 1, 3, 4, 2, 1], name: "Am型封閉（5弦根音）" },
+        "7":     { offs: [-1, 0, 2, 0, 2, 0], fingers: [0, 1, 3, 1, 4, 1], name: "A7型封閉（5弦根音）" },
+        "maj7":  { offs: [-1, 0, 2, 1, 2, 0], fingers: [0, 1, 3, 2, 4, 1], name: "Amaj7型封閉（5弦根音）" },
+        "m7":    { offs: [-1, 0, 2, 0, 1, 0], fingers: [0, 1, 3, 1, 2, 1], name: "Am7型封閉（5弦根音）" },
+        "sus4":  { offs: [-1, 0, 2, 2, 3, 0], fingers: [0, 1, 2, 3, 4, 1], name: "Asus4型（5弦根音）" },
+        "7sus4": { offs: [-1, 0, 2, 0, 3, 0], fingers: [0, 1, 2, 1, 4, 1], name: "A7sus4型（5弦根音）" },
+        "dim":   { offs: [-1, 0, 1, 2, 1, -1], fingers: [0, 1, 2, 4, 3, 0], name: "減三和弦（5弦根音）" },
+        "dim7":  { offs: [-1, 0, 1, -1, 1, -1], fingers: [0, 2, 3, 0, 4, 0], name: "減七和弦（5弦根音）" },
+        "add9":  { offs: [-1, 0, 2, 4, 2, 0], fingers: [0, 1, 2, 4, 3, 1], name: "Add9（5弦根音）" },
+        "5":     { offs: [-1, 0, 2, 2, -1, -1], fingers: [0, 1, 3, 4, 0, 0], name: "強力五和弦（5弦根音）" }
+      };
+      const shapes6 = {
+        "":      { offs: [0, 2, 2, 1, 0, 0], fingers: [1, 3, 4, 2, 1, 1], name: "E型封閉（6弦根音）" },
+        "m":     { offs: [0, 2, 2, 0, 0, 0], fingers: [1, 3, 4, 1, 1, 1], name: "Em型封閉（6弦根音）" },
+        "7":     { offs: [0, 2, 0, 1, 0, 0], fingers: [1, 3, 1, 2, 1, 1], name: "E7型封閉（6弦根音）" },
+        "maj7":  { offs: [0, -1, 1, 1, 0, -1], fingers: [1, 0, 2, 3, 1, 0], name: "Shell Maj7（6弦根音）" },
+        "m7":    { offs: [0, -1, 0, 0, 0, -1], fingers: [1, 0, 2, 3, 4, 0], name: "Shell m7（6弦根音）" },
+        "sus4":  { offs: [0, 2, 2, 2, 0, 0], fingers: [1, 2, 3, 4, 1, 1], name: "Esus4型（6弦根音）" },
+        "7sus4": { offs: [0, 2, 0, 2, 0, 0], fingers: [1, 2, 1, 3, 1, 1], name: "E7sus4型（6弦根音）" },
+        "5":     { offs: [0, 2, 2, -1, -1, -1], fingers: [1, 3, 4, 0, 0, 0], name: "強力五和弦（6弦根音）" }
+      };
+
+      const applyBase = (base, shape) => {
+        const frets = shape.offs.map(o => (o < 0 ? -1 : base + o));
+        if (Math.max(...frets) > 12) return null;
+        return {
+          tag: `${shape.name} · 第${base}格`,
+          frets,
+          fingers: shape.fingers,
+          tip: `食指(1)在第 ${base} 格（根音 ${displayRoot}），其餘手指依數字按壓；若第 12 格以內覺得太擠，可切換另一個把位。`
+        };
+      };
+
+      // Prefer lower fret position first
+      const cand5 = shapes5[quality] ? applyBase(s5, shapes5[quality]) : null;
+      const cand6 = shapes6[quality] ? applyBase(s6, shapes6[quality]) : null;
+      const cands = [cand5, cand6].filter(Boolean).sort((a, b) => {
+        const minA = Math.min(...a.frets.filter(x => x > 0));
+        const minB = Math.min(...b.frets.filter(x => x > 0));
+        return minA - minB;
+      });
+      cands.forEach(c => results.push(c));
+      return results;
+    }
+
+    let lookupVariants = [];
+    let lookupSelectedIdx = 0;
+
+    function showLookupChord(rawQuery, autoPlay = false) {
+      const parsed = parseChordQuery(rawQuery);
+      const titleEl = document.getElementById("lookupChordTitle");
+      const subEl = document.getElementById("lookupChordSubtitle");
+      const notesEl = document.getElementById("lookupChordNotes");
+      const tipEl = document.getElementById("lookupChordTip");
+      const varTabsEl = document.getElementById("lookupVariantTabs");
+
+      if (!parsed) {
+        titleEl.textContent = "找不到和弦";
+        subEl.textContent = `無法辨識「${rawQuery}」`;
+        notesEl.textContent = "";
+        tipEl.innerHTML = "請輸入標準和弦名稱，例如：<code>C</code>、<code>Cm</code>、<code>G7</code>、<code>Fmaj7</code>、<code>Bbmaj7</code>、<code>Dm7</code>、<code>F#m</code>。";
+        varTabsEl.innerHTML = "";
+        return;
+      }
+
+      const qInfo = QUALITY_INFO[parsed.quality];
+      const useFlat = parsed.displayRoot.includes("b") || parsed.displayRoot === "F";
+      const nNames = useFlat ? FLAT_NOTE_NAMES : NOTE_NAMES;
+      const chordNoteNames = qInfo.intervals.map(iv => nNames[(parsed.rootPc + iv) % 12]).join(" - ");
+
+      // Gather curated + movable voicings (dedup by frets string)
+      const variants = [];
+      const seen = new Set();
+      const curated = CURATED_VOICINGS[parsed.canonical] || CURATED_VOICINGS[NOTE_NAMES[parsed.rootPc] + qInfo.suffix] || [];
+      curated.forEach(v => {
+        const k = v.frets.join(",");
+        if (!seen.has(k)) { seen.add(k); variants.push(v); }
+      });
+      buildMovableVoicings(parsed.rootPc, parsed.displayRoot, parsed.quality).forEach(v => {
+        const k = v.frets.join(",");
+        if (!seen.has(k)) { seen.add(k); variants.push(v); }
+      });
+
+      lookupVariants = variants.map(v => ({
+        ...v,
+        name: parsed.canonical,
+        midis: fretsToMidis(v.frets)
+      }));
+      lookupSelectedIdx = 0;
+
+      titleEl.textContent = parsed.canonical;
+      subEl.textContent = qInfo.label;
+      notesEl.textContent = `組成音：${chordNoteNames}（音程 ${qInfo.degrees}）`;
+
+      const selectVariant = (idx, playNow) => {
+        lookupSelectedIdx = idx;
+        const v = lookupVariants[idx];
+        varTabsEl.querySelectorAll("button").forEach((b, bi) => b.classList.toggle("active", bi === idx));
+        renderFretboard(v, "lookupFretboardSvg");
+        tipEl.innerHTML = `💡 <strong>按法說明（${v.tag}）：</strong>${v.tip}`;
+        if (playNow && v.midis.length > 0) {
+          const ctx = ensureEarCtx();
+          playGuitarVoicing(ctx, v.midis, ctx.currentTime + 0.03, 1.8);
+        }
+      };
+
+      varTabsEl.innerHTML = "";
+      lookupVariants.forEach((v, idx) => {
+        const btn = document.createElement("button");
+        btn.textContent = `指型 ${idx + 1}：${v.tag}`;
+        if (idx === 0) btn.classList.add("active");
+        btn.onclick = () => selectVariant(idx, true);
+        varTabsEl.appendChild(btn);
+      });
+
+      if (lookupVariants.length > 0) {
+        selectVariant(0, autoPlay);
+      }
+    }
+
+    (function initLookup() {
+      const quickList = ["Cm", "C", "G", "G7", "Am", "F", "Fmaj7", "Dm", "Dm7", "Em", "Bbmaj7", "F#m", "Dbdim7"];
+      const chipsEl = document.getElementById("lookupQuickChips");
+      quickList.forEach(ch => {
+        const b = document.createElement("button");
+        b.textContent = ch;
+        b.style.padding = "5px 10px";
+        b.style.fontSize = "12px";
+        b.onclick = () => {
+          document.getElementById("chordLookupInput").value = ch;
+          showLookupChord(ch, true);
+        };
+        chipsEl.appendChild(b);
+      });
+
+      document.getElementById("chordLookupBtn").onclick = () => {
+        showLookupChord(document.getElementById("chordLookupInput").value, true);
+      };
+      document.getElementById("chordLookupInput").addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          showLookupChord(document.getElementById("chordLookupInput").value, true);
+        }
+      });
+      document.getElementById("chordStrumBtn").onclick = () => {
+        const v = lookupVariants[lookupSelectedIdx];
+        if (!v || !v.midis.length) return;
+        const ctx = ensureEarCtx();
+        playGuitarVoicing(ctx, v.midis, ctx.currentTime + 0.03, 1.8);
+      };
+      document.getElementById("chordArpBtn").onclick = () => {
+        const v = lookupVariants[lookupSelectedIdx];
+        if (!v || !v.midis.length) return;
+        const ctx = ensureEarCtx();
+        playArpeggio(ctx, v.midis, ctx.currentTime + 0.03, 0.36);
+      };
+      showLookupChord("Cm", false);
+    })();
+
+    document.addEventListener("keydown", e => {
+      if (currentMode !== "coach") return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea") return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (coachPlaying) stopCoach(true);
+        stepCoachChord(1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (coachPlaying) stopCoach(true);
+        stepCoachChord(-1);
+      } else if (e.key === " ") {
+        e.preventDefault();
+        if (coachPlaying) stopCoach(true);
+        else startCoachFrom(null);
+      }
+    });
+
+    // Autocorrelation pitch detector (high accuracy for single-string guitar tuning)
+    function detectPitchHz(buf, sampleRate) {
+      const len = Math.min(buf.length, 4096);
+      const minLag = Math.floor(sampleRate / 420); // ~420 Hz
+      const maxLag = Math.floor(sampleRate / 70);  // ~70 Hz
+      let bestLag = -1;
+      let bestCorr = 0;
+
+      // Energy normalization
+      let norm0 = 0;
+      for (let i = 0; i < len - maxLag; i++) norm0 += buf[i] * buf[i];
+      if (norm0 < 1e-4) return null;
+
+      const corrs = new Float32Array(maxLag + 2);
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let sum = 0;
+        let norm1 = 0;
+        for (let i = 0; i < len - maxLag; i++) {
+          sum += buf[i] * buf[i + lag];
+          norm1 += buf[i + lag] * buf[i + lag];
+        }
+        const c = sum / (Math.sqrt(norm0 * norm1) + 1e-9);
+        corrs[lag] = c;
+        if (c > bestCorr) {
+          bestCorr = c;
+          bestLag = lag;
+        }
+      }
+      if (bestCorr < 0.72 || bestLag <= minLag || bestLag >= maxLag) return null;
+
+      // Pick first strong peak (avoids octave/subharmonic confusion)
+      for (let lag = minLag + 1; lag < bestLag; lag++) {
+        if (corrs[lag] > 0.85 * bestCorr && corrs[lag] >= corrs[lag - 1] && corrs[lag] >= corrs[lag + 1]) {
+          bestLag = lag;
+          break;
+        }
+      }
+
+      // Parabolic interpolation for sub-sample accuracy
+      const y1 = corrs[bestLag - 1], y2 = corrs[bestLag], y3 = corrs[bestLag + 1];
+      const denom = 2 * (2 * y2 - y1 - y3);
+      const shift = Math.abs(denom) > 1e-9 ? (y3 - y1) / denom : 0;
+      return sampleRate / (bestLag + shift);
+    }
+
+    async function refreshMicList() {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devices.filter(d => d.kind === "audioinput");
+        const sel = document.getElementById("micSelect");
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">系統預設麥克風（建議：BlackHole 2ch 即為 ESP32）</option>`;
+        inputs.forEach(d => {
+          const opt = document.createElement("option");
+          opt.value = d.deviceId;
+          opt.textContent = d.label || `麥克風 (${d.deviceId.slice(0, 6)})`;
+          sel.appendChild(opt);
+        });
+        if (prev) sel.value = prev;
+      } catch {}
+    }
+
+    function transposeChord(chordName, semitones) {
+      if (!semitones || chordName === "—") return "";
+      const m = chordName.match(/^([A-G]#?)(.*)$/);
+      if (!m) return "";
+      const idx = NOTE_NAMES.indexOf(m[1]);
+      if (idx < 0) return "";
+      const shapeIdx = ((idx - semitones) % 12 + 12) % 12;
+      return NOTE_NAMES[shapeIdx] + m[2];
+    }
+
+    function stopListening() {
+      running = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+
+      const btn = document.getElementById("startBtn");
+      btn.textContent = "▶ 開始即時監聽";
+      btn.className = "primary";
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close();
+        audioCtx = null;
+      }
+    }
+
+    async function startListening() {
+      const devId = document.getElementById("micSelect").value;
+      const constraints = {
+        audio: {
+          ...(devId ? { deviceId: { exact: devId } } : {}),
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      };
+      mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+      await refreshMicList();
+
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(mediaStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 16384;
+      analyser.smoothingTimeConstant = 0.72;
+      src.connect(analyser);
+
+      running = true;
+      voteBuffer = [];
+      document.getElementById("startBtn").textContent = "■ 停止監聽";
+      document.getElementById("startBtn").className = "danger";
+      loop();
+    }
+
+    function loop() {
+      if (!running || !analyser) return;
+      rafId = requestAnimationFrame(loop);
+
+      const timeData = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(timeData);
+
+      // Compute RMS & draw waveform
+      let sumSq = 0;
+      for (let i = 0; i < timeData.length; i++) sumSq += timeData[i] * timeData[i];
+      const rms = Math.sqrt(sumSq / timeData.length);
+      const db = rms > 1e-6 ? 20 * Math.log10(rms) : -100;
+      document.getElementById("levelPill").textContent = `音量：${db.toFixed(1)} dBFS`;
+
+      const canvas = document.getElementById("waveCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#0b1222";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = db > -42 ? "#38bdf8" : "#334155";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const step = Math.floor(timeData.length / canvas.width);
+      for (let x = 0; x < canvas.width; x++) {
+        const y = (0.5 - timeData[x * step] * 1.8) * canvas.height;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      if (currentMode === "tuner") {
+        document.getElementById("tunerLevelPill").textContent = `音量：${db.toFixed(1)} dBFS`;
+        if (db > -44) {
+          const hz = detectPitchHz(timeData, audioCtx.sampleRate);
+          if (hz) {
+            const midiFloat = 69 + 12 * Math.log2(hz / 440);
+            const midiRound = Math.round(midiFloat);
+            const cents = Math.round((midiFloat - midiRound) * 100);
+            const note = NOTE_NAMES[((midiRound % 12) + 12) % 12] + (Math.floor(midiRound / 12) - 1);
+
+            document.getElementById("tunerNote").textContent = note;
+            document.getElementById("tunerFreqPill").textContent = `頻率：${hz.toFixed(1)} Hz`;
+            const clamped = Math.max(-50, Math.min(50, cents));
+            const pct = 50 + clamped; // 0..100%
+            const needle = document.getElementById("tunerNeedle");
+            needle.style.left = pct + "%";
+
+            const inTune = Math.abs(cents) <= 5;
+            needle.style.background = inTune ? "#34d399" : (Math.abs(cents) <= 15 ? "#fbbf24" : "#f87171");
+            document.getElementById("tunerNote").style.color = inTune ? "#34d399" : "#38bdf8";
+            document.getElementById("tunerCentsText").textContent = `${cents > 0 ? "+" : ""}${cents} cents`;
+
+            // Nearest guitar string highlight
+            let nearest = GUITAR_STRINGS[0];
+            let minDiff = 999;
+            for (const s of GUITAR_STRINGS) {
+              const d = Math.abs(midiFloat - s.midi);
+              if (d < minDiff) { minDiff = d; nearest = s; }
+            }
+            document.querySelectorAll("#tunerStrings .str-pill").forEach(el => {
+              const m = Number(el.dataset.midi);
+              const isMatch = minDiff < 2.5 && m === nearest.midi;
+              el.classList.toggle("active", isMatch && !inTune);
+              el.classList.toggle("tuned", isMatch && inTune);
+            });
+
+            if (inTune) {
+              document.getElementById("tunerGuide").textContent = `✅ ${nearest.label} 音準剛好！`;
+            } else if (cents < 0) {
+              document.getElementById("tunerGuide").textContent = `${nearest.label} 偏低 ${Math.abs(cents)} cents → 請轉緊弦鈕`;
+            } else {
+              document.getElementById("tunerGuide").textContent = `${nearest.label} 偏高 ${cents} cents → 請轉鬆弦鈕`;
+            }
+          }
+        }
+        return;
+      }
+
+      // Frequency domain chroma analysis
+      const freqBins = new Float32Array(analyser.frequencyBinCount);
+      analyser.getFloatFrequencyData(freqBins);
+      const sr = audioCtx.sampleRate;
+      const binHz = sr / analyser.fftSize;
+
+      const chroma = Array(12).fill(0);
+      const bassChroma = Array(12).fill(0);
+      let centsSum = 0;
+      let centsWeight = 0;
+      for (let b = 1; b < freqBins.length; b++) {
+        const f = b * binHz;
+        if (f < 75 || f > 1300) continue;
+        const mag = Math.pow(10, freqBins[b] / 20);
+        if (mag < 1e-5) continue;
+        const midiFloat = 69 + 12 * Math.log2(f / 440);
+        const midiRound = Math.round(midiFloat);
+        const cents = (midiFloat - midiRound) * 100;
+        const pc = ((midiRound % 12) + 12) % 12;
+        chroma[pc] += mag;
+        if (f < 260) bassChroma[pc] += mag;
+        centsSum += cents * mag;
+        centsWeight += mag;
+      }
+
+      const avgCents = centsWeight > 0 ? Math.round(centsSum / centsWeight) : 0;
+      const centsSign = avgCents > 0 ? "+" : "";
+      const tuneTag = Math.abs(avgCents) <= 12 ? "（準）" : (avgCents > 0 ? "（偏高）" : "（偏低）");
+      document.getElementById("tunePill").textContent = `調音偏移：${centsSign}${avgCents} cents ${tuneTag}`;
+
+      const maxC = Math.max(...chroma);
+      if (db < -46 || maxC <= 0) {
+        chromaBars.forEach(b => { b.style.height = "2%"; b.classList.remove("hot"); });
+        return;
+      }
+
+      for (let i = 0; i < 12; i++) {
+        const pct = Math.min(100, Math.max(2, Math.round((chroma[i] / maxC) * 100)));
+        chromaBars[i].style.height = pct + "%";
+        chromaBars[i].classList.toggle("hot", pct >= 45);
+      }
+
+      // Find dominant bass pitch class
+      let bassPc = 0;
+      let bassMax = 0;
+      for (let i = 0; i < 12; i++) {
+        if (bassChroma[i] > bassMax) { bassMax = bassChroma[i]; bassPc = i; }
+      }
+      document.getElementById("bassPill").textContent = `低音根音：${NOTE_NAMES[bassPc]}`;
+
+      const normChroma = chroma.map(v => v / maxC);
+      const topNotes = normChroma
+        .map((v, idx) => ({ idx, v }))
+        .sort((a, b) => b.v - a.v)
+        .filter(x => x.v > 0.25)
+        .slice(0, 4)
+        .map(x => NOTE_NAMES[x.idx]);
+      document.getElementById("notesPill").textContent = `構成音：${topNotes.join(" · ") || "--"}`;
+
+      let best = { name: "—", score: 0 };
+      const normA = Math.sqrt(normChroma.reduce((s, v) => s + v * v, 0));
+      for (const t of TEMPLATES) {
+        let dot = 0, normB = 0;
+        for (let i = 0; i < 12; i++) {
+          dot += normChroma[i] * t.w[i];
+          normB += t.w[i] * t.w[i];
+        }
+        let sim = dot / (normA * Math.sqrt(normB) + 1e-9);
+        if (t.root === bassPc && bassMax > 0) sim += 0.08;
+        if (sim > best.score) best = { name: t.name, score: sim };
+      }
+
+      voteBuffer.push(best);
+      if (voteBuffer.length > 6) voteBuffer.shift();
+
+      const counts = {};
+      for (const v of voteBuffer) {
+        counts[v.name] = (counts[v.name] || 0) + v.score;
+      }
+      let winner = best.name;
+      let winScore = 0;
+      for (const [k, s] of Object.entries(counts)) {
+        if (s > winScore) { winScore = s; winner = k; }
+      }
+
+      const confPct = Math.min(99, Math.round((best.score / 1.08) * 100));
+      document.getElementById("confPill").textContent = `信心度：${confPct}%`;
+
+      if (confPct >= 56) {
+        document.getElementById("chordName").textContent = winner;
+        const capo = Number(document.getElementById("capoSelect").value);
+        const shape = transposeChord(winner, capo);
+        document.getElementById("chordCapoNote").textContent = capo > 0
+          ? `移調夾第 ${capo} 格指法：${shape}`
+          : "標準調音實音和弦";
+
+        if (winner !== lastAccepted && voteBuffer.filter(x => x.name === winner).length >= 3) {
+          lastAccepted = winner;
+          history.push(winner);
+          if (history.length > 18) history.shift();
+          document.getElementById("historyWrap").innerHTML = history
+            .map(h => `<span class="hist-chip">${h}</span>`)
+            .join("");
+        }
+      }
+    }
+
+    document.getElementById("startBtn").onclick = () => {
+      if (running) stopListening();
+      else startListening().catch(err => alert("無法開啟麥克風：" + err.message));
+    };
+
+    document.getElementById("clearHistBtn").onclick = () => {
+      history = [];
+      lastAccepted = "";
+      document.getElementById("historyWrap").innerHTML = `<span style="color:var(--muted);font-size:13px;">尚未偵測到和弦…</span>`;
+    };
+
+    // ===== Speech Clarity & Pacing Practice =====
+    const SPEECH_PRESETS = {
+      diag: {
+        lang: "zh-TW",
+        text: "其實很多人以為，把話說清楚只要聲音大一點就好，但真正影響溝通品質的，往往是節奏和停頓。\n今天下午四點十分，我在南港展覽館附近找一間安靜的咖啡廳，原本只是想整理手邊的資料，結果卻遇到一位許久不見的老朋友。\n說話就像彈吉他一樣，不是每個音都要用力刷到底；該輕的地方輕，該停的地方停，別人才聽得進你想表達的重點。"
+      },
+      ending: {
+        lang: "zh-TW",
+        text: "我今天下午去南港找朋友，原本以為會下雨，結果太陽超大。我們聊了二十分鐘，最後決定下週再約吃飯。"
+      },
+      consonant: {
+        lang: "zh-TW",
+        text: "十四是十四，四十是四十。早上找資料時，老師提醒我們先把重點整理清楚，再開始報告。"
+      },
+      english: {
+        lang: "en-US",
+        text: "Actually, speaking clearly is not about being loud. It is about rhythm, clean consonants, and finishing every sentence."
+      }
+    };
+
+    let speechRunning = false;
+    let speechAudioCtx = null;
+    let speechStream = null;
+    let speechAnalyser = null;
+    let speechRecorder = null;
+    let speechChunks = [];
+    let speechAudioUrl = null;
+    let speechRecognition = null;
+    let speechFinalTranscript = "";
+    let speechInterimTranscript = "";
+    let speechRaf = null;
+    let speechStartMs = 0;
+    let speechTimerInt = null;
+    let speechFrames = []; // { rms, hfRatio }
+    let speechHistory = [];
+
+    function applySpeechPreset(key) {
+      const p = SPEECH_PRESETS[key];
+      if (!p) return;
+      document.getElementById("speechPromptText").value = p.text;
+      document.getElementById("speechLangSel").value = p.lang;
+    }
+    document.getElementById("speechPresetSel").onchange = e => applySpeechPreset(e.target.value);
+    applySpeechPreset("diag");
+
+    function tokenizeForDiff(str, lang) {
+      if (lang.startsWith("en")) {
+        return (str.toLowerCase().match(/[a-z0-9']+/g) || []);
+      }
+      return Array.from(str.replace(/[\s，。、；：！？「」『』（）(),.!?;:'"\-]/g, ""));
+    }
+
+    function lcsDiff(targetTokens, spokenTokens) {
+      const n = targetTokens.length, m = spokenTokens.length;
+      const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+      for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+          if (targetTokens[i] === spokenTokens[j]) dp[i][j] = dp[i + 1][j + 1] + 1;
+          else dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const matched = new Array(n).fill(false);
+      let i = 0, j = 0, hit = 0;
+      while (i < n && j < m) {
+        if (targetTokens[i] === spokenTokens[j]) {
+          matched[i] = true; hit++; i++; j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+        else j++;
+      }
+      return { matched, hit, total: n };
+    }
+
+    async function startSpeechPractice() {
+      if (running) stopListening();
+      speechRunning = true;
+      speechFrames = [];
+      speechChunks = [];
+      speechFinalTranscript = "";
+      speechInterimTranscript = "";
+      speechStartMs = Date.now();
+
+      const recBtn = document.getElementById("speechRecBtn");
+      recBtn.textContent = "⏹ 停止並立即評分";
+      recBtn.className = "danger";
+      document.getElementById("speechLiveText").textContent = "正在聆聽中…請開始唸出文稿";
+
+      const deviceId = document.getElementById("micSelect").value;
+      const constraints = {
+        audio: deviceId
+          ? { deviceId: { exact: deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+          : { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
+      };
+      speechStream = await navigator.mediaDevices.getUserMedia(constraints);
+      speechAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = speechAudioCtx.createMediaStreamSource(speechStream);
+      speechAnalyser = speechAudioCtx.createAnalyser();
+      speechAnalyser.fftSize = 2048;
+      speechAnalyser.smoothingTimeConstant = 0.25;
+      src.connect(speechAnalyser);
+
+      if (window.MediaRecorder) {
+        try {
+          speechRecorder = new MediaRecorder(speechStream);
+          speechRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) speechChunks.push(e.data); };
+          speechRecorder.onstop = () => {
+            if (speechChunks.length) {
+              if (speechAudioUrl) URL.revokeObjectURL(speechAudioUrl);
+              speechAudioUrl = URL.createObjectURL(new Blob(speechChunks, { type: speechRecorder.mimeType || "audio/webm" }));
+              const audioEl = document.getElementById("speechAudioEl");
+              audioEl.src = speechAudioUrl;
+              audioEl.style.display = "block";
+              document.getElementById("speechPlayBtn").disabled = false;
+            }
+          };
+          speechRecorder.start();
+        } catch (_) {}
+      }
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        try {
+          speechRecognition = new SR();
+          speechRecognition.lang = document.getElementById("speechLangSel").value;
+          speechRecognition.continuous = true;
+          speechRecognition.interimResults = true;
+          speechRecognition.onresult = ev => {
+            let fin = "", inter = "";
+            for (let k = 0; k < ev.results.length; k++) {
+              const t = ev.results[k][0].transcript;
+              if (ev.results[k].isFinal) fin += t;
+              else inter += t;
+            }
+            speechFinalTranscript = fin;
+            speechInterimTranscript = inter;
+            document.getElementById("speechLiveText").textContent = (fin + inter) || "…";
+          };
+          speechRecognition.onerror = () => {};
+          speechRecognition.start();
+        } catch (_) {}
+      } else {
+        document.getElementById("speechLiveText").textContent = "（此瀏覽器不支援即時聽寫，仍可進行聲音清晰度、句尾氣息與停頓評分）";
+      }
+
+      const timeBuf = new Float32Array(speechAnalyser.fftSize);
+      const freqBuf = new Float32Array(speechAnalyser.frequencyBinCount);
+      const sr = speechAudioCtx.sampleRate;
+      const binHz = sr / speechAnalyser.fftSize;
+
+      const tick = () => {
+        if (!speechRunning) return;
+        speechAnalyser.getFloatTimeDomainData(timeBuf);
+        speechAnalyser.getFloatFrequencyData(freqBuf);
+        let sumSq = 0;
+        for (let i = 0; i < timeBuf.length; i++) sumSq += timeBuf[i] * timeBuf[i];
+        const rms = Math.sqrt(sumSq / timeBuf.length);
+        const pct = Math.min(100, Math.round(rms * 420));
+        document.getElementById("speechMeterFill").style.width = pct + "%";
+
+        let lowE = 0, highE = 0;
+        for (let b = 1; b < freqBuf.length; b++) {
+          const hz = b * binHz;
+          const lin = Math.pow(10, freqBuf[b] / 10);
+          if (hz >= 120 && hz <= 900) lowE += lin;
+          else if (hz >= 1800 && hz <= 6500) highE += lin;
+        }
+        const hfRatio = lowE > 1e-12 ? (highE / (lowE + highE)) : 0;
+        speechFrames.push({ rms, hfRatio, t: Date.now() - speechStartMs });
+        speechRaf = requestAnimationFrame(tick);
+      };
+      speechRaf = requestAnimationFrame(tick);
+
+      speechTimerInt = setInterval(() => {
+        const sec = Math.floor((Date.now() - speechStartMs) / 1000);
+        const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+        const ss = String(sec % 60).padStart(2, "0");
+        document.getElementById("speechTimerText").textContent = `${mm}:${ss}`;
+      }, 250);
+    }
+
+    function evaluateSpeech() {
+      const voiced = speechFrames.filter(f => f.rms > 0.012);
+      if (voiced.length < 10) {
+        document.getElementById("speechResultCard").style.display = "";
+        document.getElementById("speechTotalScore").textContent = "未收音";
+        document.getElementById("speechAdviceWrap").innerHTML = "⚠️ 沒有偵測到足夠的說話聲音，請確認麥克風選擇正確後再試一次。";
+        return;
+      }
+
+      // 1. Consonant / forward resonance clarity (1.8k-6.5k energy ratio)
+      const avgHf = voiced.reduce((a, b) => a + b.hfRatio, 0) / voiced.length;
+      const clarityScore = Math.max(35, Math.min(100, Math.round(45 + avgHf * 260)));
+
+      // 2. Ending breath stability (first 40% vs last 30% voiced dB)
+      const cut1 = Math.max(3, Math.floor(voiced.length * 0.4));
+      const cut2 = Math.max(3, Math.floor(voiced.length * 0.7));
+      const firstRms = voiced.slice(0, cut1).reduce((a, b) => a + b.rms, 0) / cut1;
+      const lastRms = voiced.slice(cut2).reduce((a, b) => a + b.rms, 0) / Math.max(1, voiced.length - cut2);
+      const dropDb = 20 * Math.log10(Math.max(1e-5, firstRms) / Math.max(1e-5, lastRms));
+      const endingScore = dropDb <= 1.2 ? 96 : Math.max(40, Math.round(96 - (dropDb - 1.2) * 11));
+
+      // 3. Pacing & natural pauses
+      let pauses = 0, silentRun = 0;
+      speechFrames.forEach(f => {
+        if (f.rms <= 0.012) silentRun++;
+        else {
+          if (silentRun >= 12) pauses++; // >= ~200ms pause
+          silentRun = 0;
+        }
+      });
+      const voicedRatio = voiced.length / speechFrames.length;
+      let paceScore = 88;
+      if (voicedRatio > 0.90 && pauses === 0) paceScore = 62; // rushed, no breath pauses
+      else if (voicedRatio < 0.35) paceScore = 68; // too hesitant
+      else if (pauses >= 2 && voicedRatio >= 0.48 && voicedRatio <= 0.85) paceScore = 95;
+
+      // 4. Transcript match
+      const targetText = document.getElementById("speechPromptText").value.trim();
+      const spokenText = (speechFinalTranscript + speechInterimTranscript).trim();
+      const lang = document.getElementById("speechLangSel").value;
+      const tTokens = tokenizeForDiff(targetText, lang);
+      const sTokens = tokenizeForDiff(spokenText, lang);
+      let matchScore = null;
+      let diffHtml = "";
+
+      if (sTokens.length > 0 && tTokens.length > 0) {
+        const diff = lcsDiff(tTokens, sTokens);
+        matchScore = Math.round((diff.hit / diff.total) * 100);
+        const sep = lang.startsWith("en") ? " " : "";
+        diffHtml = tTokens.map((tok, idx) => {
+          if (diff.matched[idx]) return `<span style="color:#34d399;font-weight:700;">${tok}</span>`;
+          return `<span style="background:rgba(248,113,113,.22);color:#fca5a5;border-bottom:2px solid #f87171;padding:0 2px;border-radius:4px;">${tok}</span>`;
+        }).join(sep);
+      } else {
+        diffHtml = `<span style="color:var(--muted);">（未取得語音辨識文字；系統聽寫需 Chrome / Safari 支援。聲音物理指標仍已評分完成）</span>`;
+      }
+
+      const totalScore = matchScore !== null
+        ? Math.round(clarityScore * 0.25 + endingScore * 0.25 + paceScore * 0.20 + matchScore * 0.30)
+        : Math.round(clarityScore * 0.38 + endingScore * 0.35 + paceScore * 0.27);
+
+      document.getElementById("speechResultCard").style.display = "";
+      const totEl = document.getElementById("speechTotalScore");
+      totEl.textContent = `${totalScore} 分`;
+      totEl.style.color = totalScore >= 82 ? "var(--ok)" : (totalScore >= 68 ? "var(--warn)" : "var(--danger)");
+      document.getElementById("speechClarityScore").textContent = `${clarityScore} 分`;
+      document.getElementById("speechEndingScore").textContent = `${endingScore} 分`;
+      document.getElementById("speechPaceScore").textContent = `${paceScore} 分`;
+      document.getElementById("speechMatchScore").textContent = matchScore !== null ? `${matchScore}%` : "N/A";
+      document.getElementById("speechDiffWrap").innerHTML = diffHtml + (spokenText ? `<div style="margin-top:8px;font-size:12px;color:var(--muted);">系統實際聽到：${spokenText}</div>` : "");
+
+      const oks = [], issues = [];
+      if (clarityScore >= 78) oks.push("聲音有往前送、子音輪廓算清楚");
+      else issues.push("共鳴偏悶在喉嚨後半部，試著把嘴型多張開 30%，把開頭子音咬出來");
+
+      if (endingScore >= 80) oks.push("句尾氣息站得很穩，沒有後面消音");
+      else issues.push(`句尾有掉氣現象（後半段音量約掉了 ${dropDb.toFixed(1)} dB），最後兩個字要撐住`);
+
+      if (paceScore >= 80) oks.push(`節奏與換氣停頓自然（偵測到 ${pauses} 次停頓）`);
+      else if (voicedRatio > 0.88) issues.push("語速太趕、幾乎沒有停頓換氣，遇到逗號／句號要真的停半拍");
+      else issues.push("中間停頓過久或氣息較零碎，可先看順句意再一口氣穩穩講完一句");
+
+      if (matchScore !== null) {
+        if (matchScore >= 85) oks.push(`系統聽寫過關率高達 ${matchScore}%`);
+        else issues.push(`紅底標記的字被系統漏聽或誤判（過關率 ${matchScore}%），建議重聽錄音並針對紅字刻意張嘴重唸一次`);
+      }
+
+      document.getElementById("speechAdviceWrap").innerHTML =
+        `<div>✅ <strong>做得不錯（OK）：</strong>${oks.length ? oks.join("；") : "繼續多唸幾遍會更穩！"}</div>` +
+        `<div style="margin-top:4px;">🎯 <strong>可加強（不 OK）：</strong>${issues.length ? issues.join("；") : "整體表現非常紮實！可以換下一段高難度文稿。"}</div>`;
+
+      const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+      speechHistory.unshift({ t: nowStr, total: totalScore, clarity: clarityScore, ending: endingScore, pace: paceScore, match: matchScore });
+      if (speechHistory.length > 6) speechHistory.pop();
+      document.getElementById("speechHistoryWrap").innerHTML = speechHistory.map((h, idx) =>
+        `<div style="display:flex;justify-content:space-between;background:#0f172a;border:1px solid var(--border);border-radius:8px;padding:6px 10px;">
+          <span>#${speechHistory.length - idx} (${h.t}) · 總分 <strong style="color:var(--ok);">${h.total}</strong></span>
+          <span style="color:var(--muted);">清晰 ${h.clarity} ｜ 句尾 ${h.ending} ｜ 節奏 ${h.pace}${h.match !== null ? ` ｜ 辨識 ${h.match}%` : ""}</span>
+        </div>`
+      ).join("");
+    }
+
+    function stopSpeechPractice() {
+      if (!speechRunning) return;
+      speechRunning = false;
+      cancelAnimationFrame(speechRaf);
+      clearInterval(speechTimerInt);
+      document.getElementById("speechMeterFill").style.width = "0%";
+      const recBtn = document.getElementById("speechRecBtn");
+      recBtn.textContent = "🎙️ 開始唸（錄音評分）";
+      recBtn.className = "primary";
+
+      if (speechRecognition) { try { speechRecognition.stop(); } catch (_) {} speechRecognition = null; }
+      if (speechRecorder && speechRecorder.state !== "inactive") { try { speechRecorder.stop(); } catch (_) {} }
+      if (speechStream) { speechStream.getTracks().forEach(t => t.stop()); speechStream = null; }
+      if (speechAudioCtx) { speechAudioCtx.close(); speechAudioCtx = null; }
+      setTimeout(evaluateSpeech, 250);
+    }
+
+    document.getElementById("speechRecBtn").onclick = () => {
+      if (speechRunning) stopSpeechPractice();
+      else startSpeechPractice().catch(err => alert("無法開啟麥克風：" + err.message));
+    };
+    document.getElementById("speechPlayBtn").onclick = () => {
+      const audioEl = document.getElementById("speechAudioEl");
+      if (audioEl.src) { audioEl.currentTime = 0; audioEl.play(); }
+    };
+
+    // ===== ADHD Rhythm Quest Mode =====
+    let gameRunning = false;
+    let gameCtx = null;
+    let gameStream = null;
+    let gameAnalyser = null;
+    let gameRaf = null;
+    let gameOrbs = []; // { targetMs, chordName, vKey, isUpbeat, state: 'pending'|'hit'|'miss', judge }
+    let gameScore = 0, gameCombo = 0, gameMaxCombo = 0;
+    let gamePerfect = 0, gameGood = 0, gameMiss = 0;
+    let gameStartPerf = 0;
+    let gameBursts = []; // { text, color, born }
+    let gameAvgRms = 0.005, gameLastHitMs = 0;
+    let gameHitPulse = 0;
+
+    function loadDailyStars() {
+      const today = new Date().toISOString().slice(0, 10);
+      try {
+        const saved = JSON.parse(localStorage.getItem("guitarGameStars") || "{}");
+        return saved.date === today ? (saved.stars || 0) : 0;
+      } catch (_) { return 0; }
+    }
+    function addDailyStar() {
+      const today = new Date().toISOString().slice(0, 10);
+      const stars = loadDailyStars() + 1;
+      try { localStorage.setItem("guitarGameStars", JSON.stringify({ date: today, stars })); } catch (_) {}
+      document.getElementById("gameDailyStarPill").textContent = `⭐ 今日星星：${stars} 顆`;
+      return stars;
+    }
+    document.getElementById("gameDailyStarPill").textContent = `⭐ 今日星星：${loadDailyStars()} 顆`;
+
+    function buildGameOrbs(stageKey, bpm) {
+      const beatMs = 60000 / bpm;
+      const eighthMs = beatMs / 2;
+      let startBar = 0, endBar = 3, includeBar9First = false;
+      if (stageKey === "stage2") { startBar = 4; endBar = 6; }
+      else if (stageKey === "stage3") { startBar = 7; endBar = 7; includeBar9First = true; }
+      else if (stageKey === "stage4") { startBar = 0; endBar = 23; }
+
+      const countInMs = 4 * beatMs; // 4-beat lead-in so first orb scrolls smoothly
+      const orbs = [];
+      let slotOffset = 0;
+      for (let b = startBar; b <= endBar; b++) {
+        for (let s = 0; s < 8; s++) {
+          const vk = SONG_BARS[b].beats[s];
+          if (vk && VOICINGS[vk]) {
+            orbs.push({
+              targetMs: countInMs + slotOffset * eighthMs,
+              chordName: VOICINGS[vk].name,
+              vKey: vk,
+              isUpbeat: (s % 2 === 1),
+              beatLabel: formatBeatLabel(s),
+              state: "pending"
+            });
+          }
+          slotOffset++;
+        }
+      }
+      if (includeBar9First) {
+        const vk9 = SONG_BARS[8].beats[0];
+        if (vk9 && VOICINGS[vk9]) {
+          orbs.push({
+            targetMs: countInMs + slotOffset * eighthMs,
+            chordName: VOICINGS[vk9].name,
+            vKey: vk9,
+            isUpbeat: false,
+            beatLabel: "1",
+            state: "pending"
+          });
+        }
+      }
+      return { orbs, beatMs, totalMs: countInMs + (slotOffset + 4) * eighthMs };
+    }
+
+    function previewGameStage() {
+      const stage = document.getElementById("gameStageSel").value;
+      const { orbs } = buildGameOrbs(stage, 75);
+      if (orbs.length > 0) {
+        const v = VOICINGS[orbs[0].vKey];
+        document.getElementById("gameNextChordName").textContent = v.name;
+        renderMiniChordBox("gameNextDiagramSvg", v);
+        document.getElementById("gameNextTab").textContent = v.tab;
+      }
+    }
+    document.getElementById("gameStageSel").onchange = previewGameStage;
+    previewGameStage();
+
+    function triggerGameHit(nowElapsedMs) {
+      if (!gameRunning) return;
+      gameHitPulse = 1.0;
+      // Find closest pending orb within +-270ms
+      let best = null, bestAbs = 9999;
+      for (const o of gameOrbs) {
+        if (o.state !== "pending") continue;
+        const d = Math.abs(nowElapsedMs - o.targetMs);
+        if (d < bestAbs && d <= 270) { bestAbs = d; best = o; }
+      }
+      if (!best) return;
+      best.state = "hit";
+      gameCombo++;
+      if (gameCombo > gameMaxCombo) gameMaxCombo = gameCombo;
+      if (bestAbs <= 135) {
+        gamePerfect++;
+        gameScore += 100 + gameCombo * 10;
+        gameBursts.push({ text: `✨ PERFECT! (${best.chordName})`, color: "#fbbf24", born: performance.now() });
+        document.getElementById("gameJudgeText").textContent = "✨ PERFECT!";
+        document.getElementById("gameJudgeText").style.color = "#fbbf24";
+      } else {
+        gameGood++;
+        gameScore += 50 + gameCombo * 5;
+        gameBursts.push({ text: `👍 GOOD! (${best.chordName})`, color: "#34d399", born: performance.now() });
+        document.getElementById("gameJudgeText").textContent = "👍 GOOD!";
+        document.getElementById("gameJudgeText").style.color = "#34d399";
+      }
+      document.getElementById("gameScoreText").textContent = String(gameScore);
+      document.getElementById("gameComboText").textContent = String(gameCombo);
+    }
+
+    function stopGame(completed = false) {
+      gameRunning = false;
+      cancelAnimationFrame(gameRaf);
+      if (gameStream) { gameStream.getTracks().forEach(t => t.stop()); gameStream = null; }
+      if (gameCtx) { gameCtx.close(); gameCtx = null; }
+      gameAnalyser = null;
+      const btn = document.getElementById("gameStartBtn");
+      btn.textContent = "🎮 開始闖關！";
+      btn.className = "primary";
+      document.getElementById("gameMicStatus").textContent = "麥克風：已停止";
+
+      if (completed) {
+        const hitCount = gamePerfect + gameGood;
+        const total = gameOrbs.length || 1;
+        const rate = Math.round((hitCount / total) * 100);
+        const stars = addDailyStar();
+        const grade = rate >= 85 ? "S" : (rate >= 65 ? "A" : "B");
+        document.getElementById("gameResultCard").style.display = "";
+        document.getElementById("gameResultTitle").textContent = `🎉 闖關完成！評級 ${grade}（今日第 ${stars} 顆星星 ⭐）`;
+        document.getElementById("gameResultStats").textContent =
+          `總分 ${gameScore} ｜ 最大連擊 ${gameMaxCombo} 🔥 ｜ PERFECT ${gamePerfect} · GOOD ${gameGood} · 漏拍 ${gameMiss}（命中率 ${rate}%）`;
+      }
+    }
+
+    async function startGame() {
+      if (running) stopListening();
+      if (coachPlaying) stopCoach(true);
+      document.getElementById("gameResultCard").style.display = "none";
+
+      const stage = document.getElementById("gameStageSel").value;
+      const bpm = Number(document.getElementById("gameSpeedSel").value);
+      const audioMode = document.getElementById("gameAudioSel").value;
+      const plan = buildGameOrbs(stage, bpm);
+
+      gameOrbs = plan.orbs;
+      gameScore = 0; gameCombo = 0; gameMaxCombo = 0;
+      gamePerfect = 0; gameGood = 0; gameMiss = 0;
+      gameBursts = [];
+      gameAvgRms = 0.008;
+      gameLastHitMs = 0;
+      gameHitPulse = 0;
+      document.getElementById("gameScoreText").textContent = "0";
+      document.getElementById("gameComboText").textContent = "0";
+      document.getElementById("gameJudgeText").textContent = "預備 4 拍…";
+
+      gameCtx = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        const deviceId = document.getElementById("micSelect").value;
+        const constraints = {
+          audio: deviceId
+            ? { deviceId: { exact: deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+            : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        };
+        gameStream = await navigator.mediaDevices.getUserMedia(constraints);
+        const src = gameCtx.createMediaStreamSource(gameStream);
+        gameAnalyser = gameCtx.createAnalyser();
+        gameAnalyser.fftSize = 1024;
+        src.connect(gameAnalyser);
+        document.getElementById("gameMicStatus").textContent = "麥克風：🎙️ 收音判定中";
+      } catch (_) {
+        document.getElementById("gameMicStatus").textContent = "麥克風未開（可用空白鍵模擬打擊）";
+      }
+
+      gameRunning = true;
+      const btn = document.getElementById("gameStartBtn");
+      btn.textContent = "⏹ 結束闖關";
+      btn.className = "danger";
+
+      // Schedule clicks / optional demo guitar
+      const t0 = gameCtx.currentTime + 0.12;
+      gameStartPerf = performance.now() + 120;
+      if (audioMode !== "mute") {
+        const totalBeats = Math.ceil(plan.totalMs / plan.beatMs);
+        for (let b = 0; b < totalBeats; b++) {
+          const ct = t0 + b * (plan.beatMs / 1000);
+          const osc = gameCtx.createOscillator();
+          const g = gameCtx.createGain();
+          osc.frequency.setValueAtTime(b % 4 === 0 ? 1320 : 880, ct);
+          g.gain.setValueAtTime(b % 4 === 0 ? 0.20 : 0.11, ct);
+          g.gain.exponentialRampToValueAtTime(0.001, ct + 0.05);
+          osc.connect(g); g.connect(gameCtx.destination);
+          osc.start(ct); osc.stop(ct + 0.06);
+        }
+        if (audioMode === "full") {
+          gameOrbs.forEach(o => {
+            playGuitarVoicing(gameCtx, VOICINGS[o.vKey].midis, t0 + o.targetMs / 1000, 0.7);
+          });
+        }
+      }
+
+      const canvas = document.getElementById("gameCanvas");
+      const c2d = canvas.getContext("2d");
+      const timeBuf = gameAnalyser ? new Float32Array(gameAnalyser.fftSize) : null;
+      const hitX = 125;
+      const pxPerMs = 0.22; // 1 second = 220px scroll
+
+      const loop = () => {
+        if (!gameRunning) return;
+        const nowPerf = performance.now();
+        const elapsed = nowPerf - gameStartPerf;
+
+        // Mic onset detection
+        if (gameAnalyser && timeBuf) {
+          gameAnalyser.getFloatTimeDomainData(timeBuf);
+          let sumSq = 0;
+          for (let i = 0; i < timeBuf.length; i++) sumSq += timeBuf[i] * timeBuf[i];
+          const rms = Math.sqrt(sumSq / timeBuf.length);
+          if (rms > 0.022 && rms > gameAvgRms * 1.85 && (nowPerf - gameLastHitMs) > 170) {
+            gameLastHitMs = nowPerf;
+            triggerGameHit(elapsed);
+          }
+          gameAvgRms = gameAvgRms * 0.88 + rms * 0.12;
+        }
+
+        // Check misses & find next upcoming orb
+        let nextOrb = null;
+        for (const o of gameOrbs) {
+          if (o.state === "pending") {
+            if (elapsed - o.targetMs > 280) {
+              o.state = "miss";
+              gameMiss++;
+              gameCombo = 0;
+              document.getElementById("gameComboText").textContent = "0";
+              document.getElementById("gameJudgeText").textContent = "繼續接下一拍！";
+              document.getElementById("gameJudgeText").style.color = "#94a3b8";
+            } else if (!nextOrb) {
+              nextOrb = o;
+            }
+          }
+        }
+        if (nextOrb) {
+          const nv = VOICINGS[nextOrb.vKey];
+          document.getElementById("gameNextChordName").textContent = nv.name;
+          renderMiniChordBox("gameNextDiagramSvg", nv);
+          document.getElementById("gameNextTab").textContent = nv.tab;
+        }
+
+        // Draw track
+        c2d.clearRect(0, 0, canvas.width, canvas.height);
+        c2d.fillStyle = "#0f172a";
+        c2d.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Track lane
+        c2d.fillStyle = "#16223a";
+        c2d.fillRect(0, 48, canvas.width, 82);
+        c2d.strokeStyle = "#334155";
+        c2d.lineWidth = 1.5;
+        c2d.beginPath();
+        c2d.moveTo(0, 48); c2d.lineTo(canvas.width, 48);
+        c2d.moveTo(0, 130); c2d.lineTo(canvas.width, 130);
+        c2d.stroke();
+
+        // Hit target circle
+        gameHitPulse = Math.max(0, gameHitPulse - 0.08);
+        c2d.beginPath();
+        c2d.arc(hitX, 89, 31 + gameHitPulse * 6, 0, Math.PI * 2);
+        c2d.strokeStyle = gameHitPulse > 0.1 ? "#fbbf24" : "#38bdf8";
+        c2d.lineWidth = 4;
+        c2d.stroke();
+        c2d.fillStyle = "rgba(56,189,248,0.10)";
+        c2d.fill();
+
+        // Draw scrolling orbs
+        for (const o of gameOrbs) {
+          if (o.state === "hit") continue;
+          const dx = (o.targetMs - elapsed) * pxPerMs;
+          const x = hitX + dx;
+          if (x < -45 || x > canvas.width + 45) continue;
+
+          c2d.beginPath();
+          c2d.arc(x, 89, 27, 0, Math.PI * 2);
+          c2d.fillStyle = o.state === "miss" ? "#475569" : (o.isUpbeat ? "#f59e0b" : "#0284c7");
+          c2d.fill();
+          c2d.strokeStyle = "#f8fafc";
+          c2d.lineWidth = 2;
+          c2d.stroke();
+
+          c2d.fillStyle = "#ffffff";
+          c2d.font = "bold 13px system-ui";
+          c2d.textAlign = "center";
+          c2d.textBaseline = "middle";
+          c2d.fillText(o.chordName, x, 89);
+
+          if (o.isUpbeat) {
+            c2d.fillStyle = "#fde68a";
+            c2d.font = "bold 11px system-ui";
+            c2d.fillText("反拍!", x, 34);
+          }
+        }
+
+        // Draw floating judge bursts
+        gameBursts = gameBursts.filter(b => nowPerf - b.born < 650);
+        for (const b of gameBursts) {
+          const age = (nowPerf - b.born) / 650;
+          c2d.globalAlpha = 1 - age;
+          c2d.fillStyle = b.color;
+          c2d.font = "bold 18px system-ui";
+          c2d.textAlign = "left";
+          c2d.fillText(b.text, hitX + 46, 36 - age * 18);
+          c2d.globalAlpha = 1;
+        }
+
+        if (elapsed >= plan.totalMs) {
+          stopGame(true);
+          return;
+        }
+        gameRaf = requestAnimationFrame(loop);
+      };
+      gameRaf = requestAnimationFrame(loop);
+    }
+
+    document.getElementById("gameStartBtn").onclick = () => {
+      if (gameRunning) stopGame(false);
+      else startGame();
+    };
+    document.getElementById("gameReplayBtn").onclick = () => startGame();
+    document.addEventListener("keydown", e => {
+      if (currentMode === "game" && gameRunning && e.key === " ") {
+        e.preventDefault();
+        triggerGameHit(performance.now() - gameStartPerf);
+      }
+    });
+
+    refreshMicList();
+  </script>
+</body>
+</html>
